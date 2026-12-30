@@ -1,0 +1,42 @@
+{
+  "name": "dirisha-software",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "check": "next typegen && tsc --noEmit && prettier --check .",
+    "format": "prettier --write .",
+    "stack": "node tests/stack.mjs",
+    "test": "node --test tests/unit.test.mjs",
+    "test:rules": "node --test tests/rules.test.mjs",
+    "test:app": "python3 tests/app_test.py"
+  },
+  "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.121.0",
+    "next": "^16.5.3",
+    "nodemailer": "^11.4.1",
+    "pdf-lib": "^1.17.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "mailparser": "^3.15.17",
+    "prettier": "^3.10.3",
+    "smtp-server": "^3.23.5",
+    "typescript": "^7.1.2"
+  }
+}

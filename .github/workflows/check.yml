@@ -1,0 +1,30 @@
+name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+        env:
+          SUPABASE_URL: http://localhost
+          SUPABASE_PUBLISHABLE_KEY: none
+      - name: No known weaknesses in packages
+        run: npm audit --omit=dev --audit-level=high
+      - name: No keys in the code
+        run: "! grep -rnE 'sb_secret_[A-Za-z0-9]|-----BEGIN [A-Z ]*PRIVATE KEY|eyJ[A-Za-z0-9_-]{30,}' --exclude-dir=node_modules --exclude-dir=.next --exclude-dir=.git ."

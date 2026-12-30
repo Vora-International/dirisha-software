@@ -1,0 +1,24 @@
+import type { Metadata } from 'next';
+import { newPassword } from '@/app/actions';
+import { Field, Form } from '@/ui/kit';
+import { Logo } from '@/ui/logo';
+export const metadata: Metadata = { title: 'New password' };
+export default function Page() {
+  return (
+    <main className="narrow start">
+      <Logo />
+      <h1>Your new password</h1>
+      <Form action={newPassword} label="Save and go on">
+        <Field
+          label="New password"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          minLength={10}
+          required
+          hint="At least 10 letters or numbers"
+        />
+      </Form>
+    </main>
+  );
+}

@@ -1,0 +1,25 @@
+'use client';
+import { waiting } from './queue';
+/** Asks first when readings on this phone have not been sent yet */
+export function SignOut() {
+  return (
+    <form
+      action="/sign-out"
+      method="post"
+      onSubmit={async (e) => {
+        const f = e.currentTarget;
+        e.preventDefault();
+        const n = await waiting();
+        if (
+          !n ||
+          confirm(
+            `${n} ${n === 1 ? 'reading is' : 'readings are'} still on this phone and not sent. Sign out and lose them?`,
+          )
+        )
+          f.submit();
+      }}
+    >
+      <button className="linkbtn">Sign out</button>
+    </form>
+  );
+}
