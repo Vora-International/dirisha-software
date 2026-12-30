@@ -1,144 +1,464 @@
-# The whole app, used in a real browser the way a landlord, a caretaker, a tenant and an attacker would.
-# First: bash tests/up.sh
-import json, re, sys, os, time, urllib.request
-from playwright.sync_api import sync_playwright
-U = 'http://localhost:3100'; SHOT = os.environ.get('SHOTS'); ok = bad = 0
-def T(n, c, x=''):
-    global ok, bad
-    if c: ok += 1
-    else: bad += 1; print('FAIL', n, str(x)[:400])
-get = lambda u: json.loads(urllib.request.urlopen(u).read() or '{}')
-sql = lambda q: json.loads(urllib.request.urlopen(urllib.request.Request('http://localhost:3099/test/sql', q.encode())).read())
-urllib.request.urlopen(urllib.request.Request('http://localhost:3099/test/reset', b'')); get('http://localhost:4464/clear')
-mails = lambda: get('http://localhost:4464/')
-def shot(g, n):
-    if SHOT: g.screenshot(path=f'{SHOT}/{n}.png', full_page=False)
-M = time.strftime('%Y-%m', time.gmtime(time.time() + 10800)); DAY = time.strftime('%Y-%m-%d', time.gmtime(time.time() + 10800))
-with sync_playwright() as p:
-    B = p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
-    errors = []
-    def person(w=390, h=844, **k):
-        c = B.new_context(viewport=dict(width=w, height=h), **k); g = c.new_page(); g.on('pageerror', lambda e: errors.append(str(e))); g.on('console', lambda m: errors.append(m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else 0); return c, g
-    def fits(g, n):
-        v = g.evaluate("()=>{const W=document.documentElement.clientWidth,o=[];if(document.documentElement.scrollWidth>W)o.push('wide '+document.documentElement.scrollWidth);for(const e of document.querySelectorAll('h1,h2,p,a,button,input,select,strong,small,b,td')){if(e.closest('.scroll,.hide,.shot-btn')||!e.offsetWidth)continue;const r=e.getBoundingClientRect();if(r.right>W+1||r.left<-1)o.push(e.tagName+' '+(e.textContent||e.name).slice(0,30))}return o.slice(0,5)}"); T('fits ' + n, not v, v)
-    say = lambda g, t: g.get_by_text(t, exact=False).first.wait_for(timeout=8000)
-    link = lambda m: re.search(r'(http://localhost:3100/\S+)', m['text'])[1]
+"""The whole app in a real browser: a landlord, a caretaker, a tenant and an attacker, from signing up to moving out.
+First: bash tests/up.sh"""
+import io, zipfile
+from kit import *
 
-    # ── a new landlord ──
-    c, g = person(); g.goto(U + '/'); T('stranger is sent to sign in', '/sign-in' in g.url); shot(g, '01-sign-in'); fits(g, 'sign in')
-    g.fill('[name=email]', 'peter@test.ke'); g.fill('[name=password]', 'wrong-password'); g.get_by_role('button', name='Sign in').click(); say(g, 'not right'); T('wrong login says so and keeps the email', g.input_value('[name=email]') == 'peter@test.ke')
-    g.get_by_role('link', name='Create an account').click(); g.wait_for_url('**/sign-up'); g.fill('[name=email]', 'Peter@Test.ke'); g.fill('[name=password]', 'short'); g.check('[name=agree]'); g.evaluate("document.querySelector('form').noValidate=true"); g.get_by_role('button', name='Create account').click(); say(g, 'at least 10'); T('short password refused', True)
-    g.fill('[name=password]', 'jacaranda-2027'); g.get_by_role('button', name='Create account').click(); say(g, 'Check your email'); shot(g, '02-check-email')
-    m = mails()[-1]; T('confirm email sent', m['to'] == ['peter@test.ke'] and 'Confirm' in m['subject'], m)
-    g.goto(U + '/sign-in'); g.fill('[name=email]', 'peter@test.ke'); g.fill('[name=password]', 'jacaranda-2027'); g.get_by_role('button', name='Sign in').click(); say(g, 'confirm your address first'); T('unconfirmed cannot enter', True)
-    c2, g2 = person(); g2.goto(link(m)); T('the link alone does nothing (mail scanners)', g2.locator('h1').inner_text() == 'Your email is right'); g2.close()
-    g.goto(link(m)); g.get_by_role('button', name='Open Dirisha').click(); g.wait_for_url('**/start'); T('in, on another visit of the same link', True)
-    c2, g2 = person(); g2.goto(link(m)); g2.get_by_role('button', name='Open Dirisha').click(); say(g2, 'used already'); T('the link works once', True); c2.close()
-    ck = [x for x in c.cookies() if x['name'].startswith('dirisha')]; T('session cookie is out of reach of scripts', ck and all(x['httpOnly'] and x['sameSite'] == 'Lax' for x in ck) and 'dirisha' not in g.evaluate('document.cookie'), ck)
-    shot(g, '03-start'); fits(g, 'start')
-    g.fill('[name=name]', 'Jacaranda Homes'); g.fill('[name=contact]', 'Peter Njoroge'); g.fill('[name=phone]', 'abc'); g.get_by_role('button', name='Go on').click(); say(g, 'check the phone number'); T('keeps what was typed', g.input_value('[name=name]') == 'Jacaranda Homes')
-    g.fill('[name=phone]', '0712 345 678'); g.get_by_role('button', name='Go on').click(); g.wait_for_url('**/buildings/new'); shot(g, '04-building'); fits(g, 'new building')
-    for k, x in dict(name='Jacaranda Court', place='Magadi Road, Ongata Rongai', floors='3', each='5', rent='18,500', water_price='150', power_price='28', pay_number='000000', pay_bank='Test Bank, Rongai\nJacaranda Homes 000').items(): g.fill(f'[name={k}]', x)
-    g.get_by_role('button', name='Add building').click(); g.wait_for_url('**/tenants/new**'); T('fifteen homes', g.locator('fieldset').count() == 15); shot(g, '05-tenants'); fits(g, 'tenants')
-    ids = g.evaluate("[...document.querySelectorAll('[name=unit]')].map(e=>e.value)"); names = ['Grace Wanjiku', 'Brian Otieno', 'Halima Noor', 'James Kariuki', 'Peter Mutua', 'Faith Chebet', 'Mercy Achieng', 'Daniel Kiprop', 'Amina Yusuf', '<b>John</b> Mwangi', 'Lucy Njeri', 'Kevin Ouma', 'Ruth Wambui', 'Ali Hassan']
-    for i, n in enumerate(names):
-        g.fill(f'[name="name:{ids[i]}"]', n); g.fill(f'[name="phone:{ids[i]}"]', f'07120000{i:02}'); g.fill(f'[name="water_start:{ids[i]}"]', str(470 + i)); g.fill(f'[name="power_start:{ids[i]}"]', str(1894 + i))
-        if i != 3: g.fill(f'[name="email:{ids[i]}"]', f't{i}@test.ke')
-    g.fill(f'[name="rent:{ids[4]}"]', 'lots'); g.get_by_role('button', name='Save tenants').click(); say(g, 'Home A5: Please add the rent as a number'); T('names the home with the mistake; nothing saved yet', sql('select count(*)::int n from public.tenancies')[0]['n'] == 0)
-    g.fill(f'[name="rent:{ids[4]}"]', '21,000'); g.get_by_role('button', name='Save tenants').click(); g.wait_for_url(U + '/'); g.locator('.winbox').first.wait_for(); T('14 tenants in one go', sql('select count(*)::int n from public.tenancies')[0]['n'] == 14); shot(g, '06-month-empty')
+call(STACK + '/test/reset', '')
+call(POST + '/clear')
 
-    # ── readings ──
-    g.get_by_role('link', name='Enter readings').click(); g.wait_for_url('**/readings**'); g.locator('.dial').first.wait_for(); shot(g, '07-readings'); fits(g, 'readings')
-    W = g.locator('[id$=water]'); E = g.locator('[id$=power]')
-    W.nth(0).fill('476'); W.nth(0).press('Enter'); T('Enter goes to the next meter', g.evaluate('document.activeElement.id') == ids[0] + 'power'); g.wait_for_timeout(700); T('saved by itself', sql(f"select value::float v from public.readings where unit_id='{ids[0]}'") == [{'v': 476}] and '6 units used' in g.locator('.dial').first.inner_text(), g.locator('.dial').first.inner_text())
-    E.nth(0).fill('1936'); E.nth(0).blur(); W.nth(1).fill('12'); W.nth(1).blur(); g.wait_for_timeout(500); T('a number lower than the last one is stopped', 'lower than the last number (471)' in g.locator('.dial').nth(2).inner_text() and not sql(f"select 1 from public.readings where unit_id='{ids[1]}'"), g.locator('.dial').nth(2).inner_text())
-    # without internet: type, reload, come back
-    g.wait_for_timeout(600); g.reload(); g.locator('.dial').first.wait_for(); g.evaluate('navigator.serviceWorker.ready.then(()=>1)'); g.wait_for_timeout(500); g.reload(); g.wait_for_timeout(900); c.set_offline(True); W.nth(2).fill('478'); W.nth(2).blur(); E.nth(2).fill('1938'); E.nth(2).blur(); say(g, 'No internet'); shot(g, '08-offline'); T('nothing reached the server', len(sql(f"select 1 from public.readings where unit_id='{ids[2]}'")) == 0)
-    g.reload(); g.locator('.dial').first.wait_for(timeout=8000); g.wait_for_timeout(500); T('page opens without internet, numbers still there', W.nth(2).input_value() == '478' and '2 waiting' in g.locator('.net').inner_text(), g.locator('.net').inner_text())
-    g.goto(U + '/payments'); T('other pages say there is no connection', g.locator('h1').inner_text() == 'No connection'); g.goto(U + '/readings'); g.locator('.dial').first.wait_for()
-    c.set_offline(False); g.wait_for_timeout(1500); T('sent by themselves when back online', len(sql(f"select 1 from public.readings where unit_id='{ids[2]}'")) == 2, g.locator('.net').inner_text())
-    g.locator('.shot-btn input').nth(0).set_input_files({'name': 'm.png', 'mimeType': 'image/png', 'buffer': open('public/view.webp', 'rb').read()}); g.wait_for_timeout(1500); ph = sql(f"select id, photo from public.readings where unit_id='{ids[0]}' and kind='water'")[0]; T('photo kept as a small jpeg', (ph['photo'] or '').endswith('.jpg'), ph); T('photo opens', g.request.get(U + '/photo/' + ph['id']).headers['content-type'] == 'image/jpeg')
-    for i in range(14):
-        for L, base in ((W, 470), (E, 1894)):
-            if i in (0, 2): continue
-            L.nth(i).fill(str(base + i + (6 if L is W else 42))); L.nth(i).blur()
-    g.wait_for_timeout(2500); T('all 28 meters saved', sql('select count(*)::int n from public.readings')[0]['n'] == 28, sql('select count(*)::int n from public.readings'))
+with app() as B:
+    # ───────────── a new landlord ─────────────
+    peter = Person(B)
+    g = peter.g
+    peter.go('/')
+    T('a stranger is not let in', '/sign-in' in g.url or '/welcome' in g.url, g.url)
+    peter.go('/welcome').fits('welcome')
+    peter.go('/sign-in').fill(email='peter@test.ke', password='wrong-password').press('Sign in').say('not right')
+    T('a wrong login keeps the email', g.input_value('[name=email]') == 'peter@test.ke')
+    peter.go('/sign-up').fill(email='Peter@Test.ke', password='short', agree=True)
+    g.evaluate("document.querySelector('form').noValidate = true")
+    peter.press('Create account').say('at least 10')
+    T('a short password is refused', not mails())
+    peter.fill(password='jacaranda-2027').press('Create account').say('Check your email')
+    m = mails('peter@test.ke')[-1]
+    T('the email to confirm is out', 'Confirm' in m['subject'], m['subject'])
+    link = re.search(r'http://localhost:3100/confirm\S+', m['text'])[0]
+    peter.go('/sign-in').fill(email='peter@test.ke', password='jacaranda-2027').press('Sign in').say('confirm your address first')
+    scanner = Person(B).go(link)
+    T('opening the link alone does nothing (mail scanners do that)', scanner.g.locator('h1').inner_text() == 'Your email is right')
+    peter.go(link).press('Open Dirisha')
+    g.wait_for_url('**/start')
+    scanner.press('Open Dirisha').say('used already')
+    T('the link works once', True)
+    scanner.c.close()
+    ck = [x for x in peter.c.cookies() if x['name'].startswith('dirisha')]
+    T('scripts cannot read the login', ck and all(x['httpOnly'] and x['sameSite'] == 'Lax' for x in ck) and 'dirisha' not in g.evaluate('document.cookie'), ck)
+    peter.fits('start')
+    peter.fill(name='Jacaranda Homes', contact='Peter Njoroge', phone='abc').press('Go on').say('check the phone number')
+    T('a mistake keeps what was typed', g.input_value('[name=name]') == 'Jacaranda Homes')
+    peter.fill(phone='0712 345 678').press('Go on')
+    g.wait_for_url('**/properties/new')
 
-    # ── bills ──
-    g.goto(U + '/'); g.get_by_role('button', name='Make 14 bills').click(); g.get_by_role('button', name='Send 13 by email').wait_for(timeout=8000); T('14 bills', sql('select count(*)::int n from public.bills')[0]['n'] == 14); shot(g, '09-month-due'); fits(g, 'month')
-    open('/tmp/bill-mail.html', 'w'); get('http://localhost:4464/clear'); g.get_by_role('button', name='Send 13 by email').click(); t0 = time.time(); g.wait_for_timeout(250); shot(g, '10-sending')
-    for _ in range(60):
-        if len(mails()) == 13 and sql('select count(sent_at)::int n from public.bills')[0]['n'] == 13: break
-        g.wait_for_timeout(300)
-    print(f'13 bills emailed with PDFs in {time.time() - t0:.1f}s'); say(g, 'Send') if 0 else None; ms = mails(); T('13 emails, one each', sorted(m['to'][0] for m in ms) == sorted(f't{i}@test.ke' for i in range(14) if i != 3), len(ms)); m = next(m for m in ms if m['to'] == ['t0@test.ke'])
-    T('bill email is right', 'KSh 20,576' in m['subject'] and m['from'] == '"Jacaranda Homes" <dirisha@vorainternational.com>' and 'Dirisha' not in m['html'] + m['text'] and m['reply'] == 'peter@test.ke' and 'Paybill 000000' in m['text'] and 'Account A1' in m['text'], m['subject'] + m['from'] + str(m['reply'])); T('PDF attached', m['files'][0]['head'] == '%PDF-' and re.match(r'INV-\d{4}\.pdf', m['files'][0]['name']), m['files'])
-    open('/tmp/bill-mail.html', 'w').write(m['html']); evil = next(m for m in ms if m['to'] == ['t9@test.ke']); T('a name cannot put code in an email', '<b>John</b>' not in evil['html'] and '&lt;b&gt;' in evil['html'])
-    c3, t = person(); t.goto(link(m)); T('tenant opens the bill without an account', 'KSh 20,576' in t.locator('.paper').inner_text() and '476' in t.locator('.paper').inner_text()); shot(t, '11-tenant-bill'); fits(t, 'tenant bill'); pdf = t.request.get(link(m) + '/pdf'); T('tenant can save the PDF', pdf.body()[:5] == b'%PDF-' and pdf.headers['content-type'] == 'application/pdf')
-    if SHOT: open(SHOT + '/bill.pdf', 'wb').write(pdf.body())
-    T('a wrong link opens nothing', t.request.get(U + '/p/00000000-0000-4000-8000-000000000000').status == 404 and t.request.get(U + "/p/x' or 1=1").status == 404)
+    # ───────────── a property with four kinds of homes ─────────────
+    peter.fits('new property')
+    peter.fill(name='Jacaranda Court', place='Magadi Road, Ongata Rongai', floors='2', each='4')
+    plan = g.locator('.plan select')
+    for i, size in enumerate(('1br', '1br', '2br', '3br')):
+        plan.nth(i).select_option(size)
+    peter.fill(**{'rent:1br': '18,500', 'rent:2br': '26000', 'rent:3br': '38000'})
+    peter.fill(water_price='150', power_price='28', wifi_price='1500', service_fee='300', due_day='5', pay_kind='till', pay_number='654321', pay_bank='Test Bank, Rongai')
+    peter.press('Add property')
+    g.wait_for_url('**/tenants/new**')
+    units = {u['label']: u for u in sql('select id, label, size, floor, rent::int rent from public.units')}
+    T('eight homes, each with its kind and rent', sorted(units) == ['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4'] and units['B4']['size'] == '3br' and units['B4']['rent'] == 38000 and units['B1']['floor'] == 1, units)
+    H = {k: v['id'] for k, v in units.items()}
 
-    # ── payments ──
-    g.goto(U + '/payments?add=1'); g.locator('dialog[open]').wait_for(); d = DAY.split('-'); g.locator('textarea').fill(f'TLK4H7X2QP Confirmed. You have received Ksh20,576.00 from GRACE WANJIKU 0712000000 on {int(d[2])}/{int(d[1])}/{d[0][2:]} at 8:24 AM. New M-PESA balance is Ksh90,000.00.'); say(g, 'for home A1. Please check')
-    T('M-Pesa message is read', g.input_value('[name=amount]') == '20576' and g.input_value('[name=reference]') == 'TLK4H7X2QP' and g.input_value('[name=tenancy]') != '' and g.input_value('[name=paid_on]') == DAY); g.wait_for_timeout(400); shot(g, '12-payment'); fits(g, 'payment sheet')
-    n = len(mails()); g.get_by_role('button', name='Save payment').dblclick(); g.wait_for_url('**/receipts/**'); say(g, 'Home A1 is paid'); say(g, 'Sent to t0@test.ke'); shot(g, '13-receipt'); fits(g, 'receipt'); T('double tap saves once', sql('select count(*)::int n from public.payments')[0]['n'] == 1); T('receipt emailed', len(mails()) == n + 1 and 'Receipt' in mails()[-1]['subject'], mails()[-1]['subject'])
-    if SHOT: open(SHOT + '/receipt.pdf', 'wb').write(t.request.get(link(mails()[-1]) + '/pdf').body())
-    g.goto(U + '/payments?add=1'); g.locator('textarea').fill('TLK4H7X2QP Confirmed. You have received Ksh20,576.00 from GRACE WANJIKU 0712000000'); g.get_by_role('button', name='Save payment').click(); say(g, 'already recorded'); T('the same M-Pesa code twice is refused', True)
-    for i, a in ((1, 20576), (2, 20576), (5, 20576), (6, 20576), (7, 10000), (8, 20576), (9, 20576), (10, 20576), (11, 20576), (12, 20576)):
-        ten = sql(f"select id from public.tenancies where unit_id='{ids[i]}'")[0]['id']; g.goto(U + f'/payments?add=1&t={ten}'); g.locator('dialog[open]').wait_for(); g.fill('[name=amount]', str(a)); g.select_option('[name=method]', 'cash')
-        if g.locator('dialog [name=email]').count(): g.uncheck('dialog [name=email]')
-        g.get_by_role('button', name='Save payment').click(); g.wait_for_url('**/receipts/**')
-    g.goto(U + '/'); g.wait_for_timeout(900); T('month adds up', '10 of 14' in g.locator('h1').inner_text() and g.locator('.winbox.paid').count() == 10 and g.locator('.winbox.part').count() == 1 and g.locator('.winbox.empty').count() == 1, g.locator('h1').inner_text()); T('tabs are at the bottom on a phone', g.locator('.tabs').bounding_box()['y'] > 740); shot(g, '14-month'); g.evaluate('scrollTo(0,420)'); g.wait_for_timeout(300); shot(g, '14b-month')
-    g.goto(U + f'/home/{ids[7]}'); g.wait_for_timeout(500); shot(g, '15-home'); fits(g, 'home'); T('home shows what is left', 'KSh 10,576' in g.locator('.hero').inner_text(), g.locator('.hero').inner_text()); g.goto(U + f'/home/{ids[6]}'); g.wait_for_timeout(500); shot(g, '16-home-paid')
-    # one-off charge, cancel and make again
-    g.goto(U + f'/home/{ids[13]}'); g.get_by_role('button', name='One-off charge').click(); g.fill('dialog[open] [name=next_name]', 'Broken window'); g.fill('dialog[open] [name=next_amount]', '1500'); g.locator('dialog[open]').get_by_role('button', name='Save').click(); say(g, 'Broken window, KSh 1,500')
-    g.locator('.list a').first.click(); g.wait_for_url('**/bills/**'); g.get_by_role('button', name='Cancel this bill').click(); g.locator('dialog[open]').get_by_role('button', name='Cancel the bill').click(); T('needs a reason', g.evaluate("document.querySelector('dialog[open] [name=why]').matches(':invalid')")); g.fill('[name=why]', 'Window was missing'); g.locator('dialog[open]').get_by_role('button', name='Cancel the bill').click(); say(g, 'Cancelled'); g.wait_for_timeout(900); shot(g, '17-cancelled')
-    g.goto(U + f'/home/{ids[13]}'); g.locator('.acts').get_by_role('button').first.click(); t0 = time.time()
-    while time.time() - t0 < 6 and not sql(f"select 1 from public.bills where unit_id='{ids[13]}' and void_at is null"): g.wait_for_timeout(50)
-    print(f'one bill made in {time.time() - t0:.1f}s'); r = sql(f"select total::float t, extra_name from public.bills where unit_id='{ids[13]}' and void_at is null"); T('new bill has the charge', r == [{'t': 22076, 'extra_name': 'Broken window'}], r)
-    g.goto(U + '/reports'); g.wait_for_timeout(400); shot(g, '18-reports'); fits(g, 'reports'); T('reports add up', 'KSh 215,760' in g.locator('h1').inner_text() or 'KSh' in g.locator('h1').inner_text(), g.locator('h1').inner_text())
-    want = sql("select sum(amount)::float s from public.payments where void_at is null")[0]['s']; T('received matches the books', f'{want:,.0f}' in g.locator('h1').inner_text(), g.locator('h1').inner_text())
-    for k in ('bills', 'payments', 'tenants', 'readings'):
-        f = g.request.get(U + '/export/' + k); T('export ' + k, f.status == 200 and f.text().count('\r\n') >= 11 and 'csv' in f.headers['content-type'], f.status)
-    T('unknown export', g.request.get(U + '/export/__proto__').status == 404)
+    # ───────────── tenants, all on one page ─────────────
+    peter.fits('add tenants')
+    people = dict(A1='Grace Wanjiku', A2='Brian Otieno', A3='Halima Noor', A4='James Kariuki', B1='=1+1 <b>Faith</b>', B2='Mercy Achieng', B3='Daniel Kiprop')
+    for i, (home, name) in enumerate(people.items()):
+        u = H[home]
+        peter.fill(**{f'name:{u}': name, f'phone:{u}': f'07120000{i:02}', f'water_start:{u}': str(470 + i), f'power_start:{u}': str(1894 + i), f'deposit:{u}': str(units[home]['rent'])})
+        if home != 'A4':
+            peter.put(f'email:{u}', f'{home.lower()}@test.ke')
+    peter.put(f'wifi:{H["A1"]}', True)
+    peter.put(f'rent:{H["B2"]}', 'lots')
+    peter.press('Save tenants').say('Home B2: Please add the rent')
+    T('a mistake names its home, and nothing is saved by half', one('select count(*)::int from public.tenancies') == 0)
+    peter.put(f'rent:{H["B2"]}', '18,500')
+    peter.press('Save tenants')
+    g.wait_for_url(lambda u: '/tenants/new' not in u)
+    T('seven tenants in one go', one('select count(*)::int from public.tenancies') == 7)
+    ten = {r['label']: r['id'] for r in sql('select u.label, t.id from public.tenancies t join public.units u on u.id = t.unit_id')}
+    B1 = one('select id from public.buildings')
 
-    # ── mail is down: honest, nothing lost ──
-    get('http://localhost:4464/down'); time.sleep(.3); g.goto(U + f'/home/{ids[13]}'); g.locator('.list a').first.click(); g.wait_for_url('**/bills/**'); g.get_by_role('button', name=re.compile('Send')).first.click(); g.wait_for_timeout(1800); down = g.locator('.sender').inner_text(); get('http://localhost:4464/up')
+    # ───────────── a caretaker joins ─────────────
+    peter.go('/settings').fits('settings')
+    peter.sheet('Invite someone', 'Send invitation', email='joseph@test.ke', role='caretaker')
+    T('the invitation is out', until(lambda: any('invites you' in m['subject'] for m in mails('joseph@test.ke'))))
+    joseph = Person(B).sign_up('joseph@test.ke')
+    j = joseph.g
+    j.wait_for_url('**/start')
+    joseph.say('Jacaranda Homes invites you')
+    joseph.fill(j.locator('form').filter(has=j.get_by_role('button', name='Accept')), name='Joseph Kamau').press('Accept')
+    j.wait_for_url(APP + '/')
+    joseph.say('Read the meters')
+    joseph.fits('caretaker home')
+    T('the caretaker sees no money', 'KSh' not in joseph.text(), joseph.text()[:300])
 
-    # ── a caretaker ──
-    g.goto(U + '/settings'); shot(g, '19-settings'); fits(g, 'settings'); g.get_by_role('button', name='Invite someone').click(); g.fill('dialog[open] [name=email]', 'joseph@test.ke'); g.get_by_role('button', name='Send invitation').click(); say(g, 'joseph@test.ke'); g.wait_for_timeout(900)
-    c4, j = person(); j.goto(link(mails()[-1])); T('invitation fills in the email', j.input_value('[name=email]') == 'joseph@test.ke'); j.fill('[name=password]', 'caretaker-2027'); j.check('[name=agree]'); j.get_by_role('button', name='Create account').click(); say(j, 'Check your email'); j.goto(link(mails()[-1])); j.get_by_role('button', name='Open Dirisha').click(); j.wait_for_url('**/start'); say(j, 'Jacaranda Homes invites you'); j.locator('.card [name=name]').fill('Joseph Kamau'); j.get_by_role('button', name='Accept').click(); j.wait_for_url(U + '/'); j.locator('.winbox').first.wait_for()
-    T('caretaker sees homes and readings only', j.locator('.tabs a').count() == 3 and j.get_by_role('button', name=re.compile('Make|Send')).count() == 0); shot(j, '20-caretaker')
-    for u in ('/payments', '/reports', '/history', '/buildings/new'): j.goto(U + u); T('caretaker is kept out of ' + u, j.url.rstrip('/') == U, j.url)
-    T('caretaker cannot export', 'text/csv' not in j.request.get(U + '/export/payments').headers.get('content-type', ''))
+    # ───────────── reading the meters, also without internet ─────────────
+    joseph.go('/readings')
+    j.locator('.dial').first.wait_for()
+    joseph.fits('readings')
+    W = lambda h: j.locator(f'[id="{H[h]}water"]')
+    E = lambda h: j.locator(f'[id="{H[h]}power"]')
+    saved = lambda h, k='water': one(f"select value::float from public.readings where unit_id = '{H[h]}' and kind = '{k}'")
+    T('the tenants are named, the empty home too', all(n in joseph.text() for n in ('Grace Wanjiku', 'Mercy Achieng')))
+    W('A1').fill('476')
+    W('A1').press('Enter')
+    T('Enter goes on to the next meter', j.evaluate('document.activeElement.id') == H['A1'] + 'power')
+    T('a reading saves itself', until(lambda: saved('A1') == 476))
+    joseph.say('6 units used')
+    E('A1').fill('1936,5')
+    E('A1').blur()
+    T('a comma is fine', until(lambda: saved('A1', 'power') == 1936.5))
+    W('A2').fill('12')
+    W('A2').blur()
+    joseph.say('lower than the last number (471)')
+    T('a number that runs backwards is stopped', saved('A2') is None)
+    j.reload()
+    j.evaluate('navigator.serviceWorker.ready.then(() => 1)')
+    j.wait_for_timeout(500)
+    j.reload()
+    j.wait_for_timeout(900)
+    joseph.c.set_offline(True)
+    W('A2').fill('477')
+    W('A2').blur()
+    E('A2').fill('1937')
+    E('A2').blur()
+    joseph.say('No internet')
+    joseph.shot('offline')
+    j.reload()
+    j.locator('.dial').first.wait_for()
+    T('the page opens without internet and still has the numbers', until(lambda: W('A2').input_value() == '477') and until(lambda: '2 waiting' in j.locator('.net').inner_text()), j.locator('.net').inner_text())
+    T('nothing reached the server', saved('A2') is None)
+    joseph.go('/issues')
+    T('other pages say there is no connection', j.locator('h1').inner_text() == 'No connection')
+    joseph.go('/readings')
+    j.locator('.dial').first.wait_for()
+    joseph.c.set_offline(False)
+    T('back online, they go out by themselves', until(lambda: saved('A2') == 477 and saved('A2', 'power') == 1937))
+    j.locator('.shot-btn input').first.set_input_files(PHOTO)
+    T('a photo is kept, small', until(lambda: (one(f"select photo from public.readings where unit_id = '{H['A1']}' and kind = 'water'") or '').endswith('.jpg')))
+    photo = one(f"select id from public.readings where unit_id = '{H['A1']}' and kind = 'water'")
+    T('the caretaker can open it', joseph.get('/photo/' + photo).headers['content-type'] == 'image/jpeg')
+    # a meter that was changed: the old one ended at 480, the new one began at 0
+    W('B3').fill('3')
+    W('B3').blur()
+    joseph.press('New meter?')
+    j.locator('.swap input').nth(0).fill('480')
+    j.locator('.swap input').nth(1).fill('0')
+    j.locator('.swap').get_by_role('button', name='Save').click()
+    T('a new meter in the middle of a month', until(lambda: saved('B3') == 3))
+    for i, h in enumerate(('A3', 'A4', 'B1', 'B2')):
+        W(h).fill(str(478 + i))
+        W(h).blur()
+    for i, h in enumerate(('A3', 'A4', 'B1', 'B2', 'B3')):
+        E(h).fill(str(1938 + i))
+        E(h).blur()
+    T('all meters are read', until(lambda: one('select count(*)::int from public.readings') == 14), one('select count(*)::int from public.readings'))
+    T('the landlord hears it once', until(lambda: one("select count(*)::int from public.notices where kind = 'reading'") == 1))
 
-    # ── a rival landlord ──
-    c5, r = person(1280, 800); r.goto(U + '/sign-up'); r.fill('[name=email]', 'rival@test.ke'); r.fill('[name=password]', 'rival-landlord-1'); r.check('[name=agree]'); r.get_by_role('button', name='Create account').click(); say(r, 'Check your email'); r.goto(link(mails()[-1])); r.get_by_role('button', name='Open Dirisha').click(); r.wait_for_url('**/start')
-    for k, x in dict(name='Rival Homes', contact='Rival One', phone='0712345679').items(): r.fill(f'[name={k}]', x)
-    r.get_by_role('button', name='Go on').click(); r.wait_for_url('**/buildings/new')
-    bl = sql('select id from public.bills limit 1')[0]['id']; pa = sql('select id from public.payments limit 1')[0]['id']; bu = sql('select id from public.buildings limit 1')[0]['id']; ac = sql("select id from public.accounts where name='Jacaranda Homes'")[0]['id']
-    for u in (f'/home/{ids[0]}', f'/bills/{bl}', f'/receipts/{pa}', f'/buildings/{bu}', f'/photo/{ph["id"]}'): T('rival cannot open ' + u[:10], r.request.get(U + u).status == 404 or 'Mercy' not in r.request.get(U + u).text() and 'Grace' not in r.request.get(U + u).text())
-    c5.add_cookies([dict(name='account', value=ac, url=U), dict(name='building', value=bu, url=U)]); r.goto(U + '/settings'); T('a forged account cookie changes nothing', 'Jacaranda' not in r.locator('body').inner_text())
-    x = r.evaluate("""async ([b,u,m])=>{const f=new FormData();f.set('data',JSON.stringify({building:b,period:m,rows:[{unit_id:u,kind:'water',value:'9999'}]}));const a=await fetch('/api/readings',{method:'POST',body:f});return a.status}""", [bu, ids[0], M]); T('rival cannot post readings', x == 404, x)
-    T('another website cannot post readings', g.request.post(U + '/api/readings', headers={'origin': 'https://evil.example'}, multipart={'data': '{}'}).status == 403); T('no session, no readings', B.new_context().request.post(U + '/api/readings', headers={'origin': U}, multipart={'data': '{}'}).status == 401)
-    T('rubbish is refused calmly', g.request.post(U + '/api/readings', headers={'origin': U}, multipart={'data': '{nope'}).status == 400)
-    T('bad addresses are calm', all(g.request.get(U + u).status in (200, 404) for u in ('/home/x', '/bills/1', '/?m=9999-99&b=zzz', '/readings?m=%00', '/history?page=-5', '/home/' + ids[0] + '?m=<script>')))
+    # ───────────── bills ─────────────
+    peter.go(f'/properties/{B1}').fits('property')
+    peter.press('Make 7 bills')
+    T('seven bills', until(lambda: one('select count(*)::int from public.bills') == 7))
+    bills = {r['label']: r for r in sql('select u.label, b.id, b.token, b.total::float total, b.water::float water, b.power::float power, b.wifi::float wifi from public.bills b join public.units u on u.id = b.unit_id')}
+    T('the sum is right to the cent (worked out by hand)', bills['A1']['total'] == 18500 + 6 * 150 + 42.5 * 28 + 1500 + 300, bills['A1'])
+    T('only who has Wi-Fi pays for it', bills['A2']['wifi'] == 0 and bills['A3']['total'] == 26000 + 6 * 150 + 42 * 28 + 300, bills['A3'])
+    T('old and new meter are added up', bills['B3']['water'] == (480 - 476 + 3) * 150, bills['B3'])
+    peter.go(f'/properties/{B1}').press('Send 6 by email')
+    T('six emails, one for each address', until(lambda: one('select count(*)::int from public.bills where sent_at is not null') == 6, 20))
+    m = mails('a1@test.ke')[-1]
+    T('the bill arrives with its PDF, from the landlord, answers go to them', m['files'] and m['files'][0]['head'] == '%PDF-' and 'Jacaranda Homes' in m['from'] and m['reply'] == 'peter@test.ke' and '22,390' in m['text'], m)
+    paper = Person(B).go('/p/' + bills['A1']['token'])
+    T('a tenant opens it without an account', '22,390' in paper.text() and '654321' in paper.text())
+    paper.fits('the bill')
+    T('and saves the PDF', paper.get(f"/p/{bills['A1']['token']}/pdf").body()[:5] == b'%PDF-')
+    T('a guessed link opens nothing', paper.get('/p/00000000-0000-4000-8000-000000000000').status == 404)
 
-    # ── forgot password, sign out ──
-    c6, f = person(); f.goto(U + '/forgot'); f.fill('[name=email]', 'nobody@test.ke'); n = len(mails()); f.get_by_role('button', name='Send me a link').click(); say(f, 'Check your email'); T('unknown address: same answer, no email', len(mails()) == n)
-    f.goto(U + '/forgot'); f.fill('[name=email]', 'peter@test.ke'); f.get_by_role('button', name='Send me a link').click(); say(f, 'Check your email'); f.goto(link(mails()[-1])); f.get_by_role('button', name='Go on').click(); f.wait_for_url('**/new-password'); f.fill('[name=password]', 'jacaranda-2028'); f.get_by_role('button', name='Save and go on').click(); f.wait_for_url(U + '/'); T('new password works', f.locator('.tabs').count() == 1); g.goto(U + '/'); T('and signs out every other device', '/sign-in' in g.url, g.url); g.fill('[name=email]', 'peter@test.ke'); g.fill('[name=password]', 'jacaranda-2028'); g.get_by_role('button', name='Sign in').click(); g.locator('.tabs').wait_for()
-    c7, k = person(); k.goto(U + '/sign-in')
-    for i in range(11): k.fill('[name=email]', 'guess@test.ke'); k.fill('[name=password]', f'guess-{i}'); k.get_by_role('button', name='Sign in').click(); k.wait_for_timeout(350)
-    say(k, 'Too many tries'); T('guessing is slowed down', True)
-    k.goto(U + '/sign-in?next=//evil.example'); T('no way out to another site', k.locator('[name=next]').input_value() == '//evil.example'); k.fill('[name=email]', 'joseph@test.ke'); k.fill('[name=password]', 'caretaker-2027'); k.get_by_role('button', name='Sign in').click(); k.wait_for_url(U + '/'); T('sign in keeps you here', k.url == U + '/')
-    k.goto(U + '/settings'); k.get_by_role('button', name='Sign out').click(); k.wait_for_url('**/sign-in'); k.goto(U + '/'); T('signed out', '/sign-in' in k.url)
+    # ───────────── payments by the landlord ─────────────
+    peter.go('/payments/new').fits('add a payment')
+    today = f'{NOW.tm_mday}/{NOW.tm_mon}/{NOW.tm_year % 100}'
+    g.locator('textarea').fill(f'TLK4H7X2QP Confirmed. You have received Ksh22,390.00 from GRACE WANJIKU 0712000000 on {today} at 8:24 AM.')
+    peter.say('for home A1')
+    T('the M-Pesa message fills in the form', g.input_value('[name=amount]') == '22390' and g.input_value('[name=reference]') == 'TLK4H7X2QP' and g.input_value('[name=tenancy]') == ten['A1'])
+    peter.press('Save payment')
+    g.wait_for_url('**/receipts/**')
+    peter.say('Home A1 is paid')
+    T('the receipt goes out by email', until(lambda: any('eceipt' in m['subject'] for m in mails('a1@test.ke'))), [m['subject'] for m in mails('a1@test.ke')])
+    peter.fits('receipt')
+    receipt = g.url.split('/receipts/')[1].split('?')[0]
+    peter.go('/payments/new').fill(tenancy=ten['A2'], amount='100', reference='TLK4H7X2QP').press('Save payment')
+    T('the same M-Pesa code cannot count twice', until(lambda: g.locator('.bad').first.inner_text() != '') and one('select count(*)::int from public.payments') == 1, peter.text()[-300:])
+    peter.go('/payments/new').fill(tenancy=ten['A2'], amount='10000', method='cash', reference='')
+    peter.c.set_offline(True)
+    peter.press('Save payment').say('no connection')
+    T('a dead line keeps the form', g.input_value('[name=amount]') == '10000')
+    peter.c.set_offline(False)
+    peter.press('Save payment')
+    g.wait_for_url('**/receipts/**')
+    T('the second try saves it once', one('select count(*)::int from public.payments') == 2)
+    peter.say('is left to pay')
 
-    # ── every screen size ──
-    for w, h in ((320, 568), (360, 740), (768, 1024), (1024, 768), (1440, 900), (1920, 1000)):
-        f.set_viewport_size(dict(width=w, height=h))
-        for u in ('/', '/readings', '/payments', '/reports', '/settings', '/history', f'/home/{ids[7]}', f'/bills/{bl}', f'/receipts/{pa}', f'/buildings/{bu}', '/buildings/new', f'/tenants/new?b={bu}'):
-            f.goto(U + u); f.wait_for_timeout(120); T(f'{w} {u[:12]} is the page itself', f.url.split('?')[0].rstrip('/') == (U + u).split('?')[0].rstrip('/') and f.locator('.tabs').count() == 1, f.url); fits(f, f'{w} {u[:12]}')
-            if w == 1440 and u in ('/', '/readings', '/reports', f'/home/{ids[7]}', f'/bills/{bl}', f'/tenants/new?b={bu}'): f.wait_for_timeout(500); shot(f, 'd-' + (u.split('/')[1].split('?')[0] or 'month'))
-    h = f.request.get(U + '/').headers; T('security headers', all(k in h for k in ('content-security-policy', 'strict-transport-security', 'x-frame-options', 'x-content-type-options')) and "'unsafe-inline'" not in h['content-security-policy'] and 'no-store' in h['cache-control'], h)
-    T('mail down is said honestly', 'did not go out' in down, down)
-    T('no script errors anywhere', not errors, errors[:4]); B.close()
-print(ok, 'passed', bad, 'failed'); sys.exit(1 if bad else 0)
+    # ───────────── a tenant with their own login ─────────────
+    peter.go(f'/home/{H["B2"]}').fits('home')
+    peter.press('Invite to their own login').say('Sent to b2@test.ke')
+    mercy = Person(B).sign_up('b2@test.ke')
+    t = mercy.g
+    t.wait_for_url('**/start')
+    mercy.say('Home B2, Jacaranda Court')
+    mercy.press('Yes, open my home')
+    t.wait_for_url(APP + '/')
+    mercy.say('Hello, Mercy')
+    due = 18500 + (481 - 475) * 150 + (1941 - 1899) * 28 + 300
+    T('she sees what she owes', f'{due:,}' in mercy.text(), mercy.text()[:400])
+    for path in ('/', '/bills', '/bills?k=receipts', '/bills?k=reminders', '/pay', '/issues', '/my-home', '/settings', '/notices'):
+        mercy.go(path).fits('tenant ' + path)
+    others = ('Grace', 'Brian', 'Halima', 'Daniel')
+    for path in ('/', '/bills', '/pay', '/issues', '/my-home', '/properties', '/reports', f'/home/{H["A1"]}', f'/bills/{bills["A1"]["id"]}', f'/receipts/{receipt}', '/history', '/todo', '/readings', '/tenants/new', '/payments/new', '/costs/new', '/add', f'/properties/{B1}/edit'):
+        mercy.go(path)
+        T('a tenant finds no neighbour on ' + path, not any(n in mercy.text() for n in others), mercy.text()[:200])
+
+    # she pays a part, with the message as proof
+    mercy.go('/pay').press('A part')
+    t.locator('textarea').fill(f'TLK9B2M5RT Confirmed. Ksh15,000.00 sent to till 999888 on {today} at 9:12 PM.')
+    mercy.say('Careful: this went to 999888')
+    t.locator('textarea').fill(f'TLK9B2M5RT Confirmed. Ksh15,000.00 sent to till 654321 on {today} at 9:12 PM.')
+    T('the message fills in her form', t.input_value('[name=amount]') == '15000' and t.input_value('[name=reference]') == 'TLK9B2M5RT')
+    mercy.put('file', PHOTO)
+    t.wait_for_timeout(400)
+    mercy.press('Send the proof').say('You get a receipt when it is confirmed')
+    T('nothing counts before the landlord confirms', one('select count(*)::int from public.payments') == 2)
+    T('the landlord gets a notice and an email', until(lambda: any('15,000' in m['subject'] + m['text'] for m in mails('peter@test.ke'))), [m['subject'] for m in mails('peter@test.ke')])
+    peter.go('/todo').fits('to do')
+    T('proof with its screenshot', g.locator('img.thumb').count() == 1 and until(lambda: g.locator('img.thumb').evaluate('e => e.naturalWidth') > 0))
+    peter.sheet('Confirm', 'Yes, it arrived')
+    T('it is a payment now, with a receipt', until(lambda: one("select amount::int from public.payments where reference = 'TLK9B2M5RT'") == 15000))
+    T('the receipt reaches her', until(lambda: any('eceipt' in m['subject'] for m in mails('b2@test.ke'))), [m['subject'] for m in mails('b2@test.ke')])
+    mercy.go('/')
+    T('she owes the rest', f'{due - 15000:,}' in mercy.text())
+    mercy.go('/pay').press('1 year ahead')
+    T('a year ahead is worked out', t.input_value('[name=amount]') == str(due - 15000 + 12 * 18500), t.input_value('[name=amount]'))
+    mercy.fill(reference='TLK9B2M5XX').press('Send the proof').say('You get a receipt')
+    peter.go('/todo').sheet('Not received', 'Tell the tenant', why='It is not on my phone yet')
+    T('a refused proof is no payment', until(lambda: one("select state from public.proofs where reference = 'TLK9B2M5XX'") == 'no') and one('select count(*)::int from public.payments') == 3)
+    mercy.go('/').say('It is not on my phone yet')
+
+    # ───────────── repairs ─────────────
+    mercy.go('/issues').press('Report something')
+    mercy.fill(mercy.open, body='The kitchen tap drips all night', kind='water', file=PHOTO)
+    t.wait_for_timeout(400)
+    mercy.press('Send', _in=mercy.open)
+    mercy.open.wait_for(state='detached')
+    joseph.go('/issues').say('The kitchen tap drips all night')
+    T('the caretaker sees the photo', until(lambda: j.locator('img.thumb').evaluate('e => e.naturalWidth') > 0))
+    joseph.press('I have seen it')
+    T('seen', until(lambda: one('select state from public.issues') == 'seen'))
+    joseph.go('/issues').sheet('It is fixed', 'Mark as fixed', note='New washer in the tap')
+    mercy.go('/issues').say('New washer in the tap')
+    mercy.go('/notices')
+    T('she heard it step by step', one("select count(*)::int from public.notices where kind = 'issue' and tenancy_id is not null") == 2, sql('select kind, title from public.notices'))
+
+    # ───────────── files ─────────────
+    peter.go(f'/home/{H["B2"]}').sheet('Add a file', 'Save file', file=PDF, name='Tenancy agreement', shared=True)
+    peter.sheet('Add a file', 'Save file', file=PHOTO, name='Copy of the ID', shared=False)
+    paths = {r['name']: r['path'] for r in sql('select name, path from public.files')}
+    T('two files kept', len(paths) == 2, paths)
+    mercy.go('/my-home').say('Tenancy agreement')
+    T('she sees the shared one only', 'Copy of the ID' not in mercy.text())
+    f = lambda who, name: who.get('/file?p=' + paths[name]).status
+    T('and can open only that', f(mercy, 'Tenancy agreement') == 200 and f(mercy, 'Copy of the ID') == 404)
+    T('the caretaker opens neither', f(joseph, 'Tenancy agreement') == 404 and f(joseph, 'Copy of the ID') == 404)
+    T('the landlord opens both', f(peter, 'Tenancy agreement') == 200 and f(peter, 'Copy of the ID') == 200)
+    T('a stranger opens nothing', 'pdf' not in paper.get('/file?p=' + paths['Tenancy agreement']).headers.get('content-type', ''))
+    fake = {'name': 'contract.pdf', 'mimeType': 'application/pdf', 'buffer': b'<script>alert(1)</script>'}
+    peter.go(f'/home/{H["B2"]}').sheet('Add a file', 'Save file', stays=True, file=fake, name='Bad')
+    peter.say('Please choose a photo or a PDF')
+    g.keyboard.press('Escape')
+
+    # ───────────── reminders and notices ─────────────
+    call(POST + '/clear')
+    T('the morning job needs its key', paper.get('/api/cron').status == 401)
+    key = {'authorization': 'Bearer cron-test'}
+    do("update public.bills set due_on = private.today() - 5")
+    T('good morning', paper.get('/api/cron', headers=key).status == 200)
+    reminded = sorted(m['to'][0] for m in mails() if 'late' in m['subject'] and m['to'][0] != 'peter@test.ke')
+    T('everyone who owes is reminded, nobody else', reminded == ['a2@test.ke', 'a3@test.ke', 'b1@test.ke', 'b2@test.ke', 'b3@test.ke'], reminded)
+    T('the landlord hears who is late', any('late at Jacaranda Court' in m['subject'] for m in mails('peter@test.ke')), [m['subject'] for m in mails('peter@test.ke')])
+    n = len(mails())
+    paper.get('/api/cron', headers=key)
+    T('twice on one morning sends nothing twice', len(mails()) == n, len(mails()) - n)
+    peter.go('/reports?r=owe').press(re.compile('^Remind'), exact=False).say('reminded today already')
+    do("update private.told set key = 'old:' || key where key like 'remind:%'")
+    call(POST + '/down')
+    peter.go(f'/home/{H["B3"]}').press('Remind').say('1 reminder is on the way')
+    T('mail is down: the reminder waits', until(lambda: one("select count(*)::int from public.notices where sent_at is null and mail_to = 'b3@test.ke'") == 1))
+    call(POST + '/up')
+    paper.get('/api/cron', headers=key)
+    T('and goes out later', until(lambda: len(mails('b3@test.ke')) == 2), len(mails('b3@test.ke')))
+    # notices on the phone. The browser's own part is played by a test phone, the rest is real, also the encryption
+    phone = call(POST + '/phone').decode()
+    fake_push = f"""() => {{ const sub = {phone}; let on = null;
+        const s = {{ endpoint: sub.endpoint, toJSON: () => sub, unsubscribe: async () => ((on = null), true) }};
+        PushManager.prototype.getSubscription = async () => on; PushManager.prototype.subscribe = async () => (on = s);
+        Notification.requestPermission = async () => 'granted'; Object.defineProperty(Notification, 'permission', {{ get: () => 'default' }}) }}"""
+    t.add_init_script(f'({fake_push})()')
+    mercy.go('/settings')
+    sw = t.get_by_role('switch', name='On this device')
+    until(lambda: sw.is_enabled())
+    sw.click()
+    T('notices on this device: on', until(lambda: one('select count(*)::int from public.push_subs') == 1), mercy.text()[-400:])
+    peter.go(f'/home/{H["B2"]}').press('Remind').say('on the way')
+    T('it reaches the phone, signed and encrypted', until(lambda: any('late' in x['title'] and x['signed'] for x in pushed())), pushed())
+    T('and the mailbox', until(lambda: len(mails('b2@test.ke')) == 2), len(mails('b2@test.ke')))
+    t.get_by_role('switch', name='Payment reminders').click()
+    until(lambda: 'reminder' in (one("select off::text from public.prefs") or ''))
+    do("update private.told set key = 'older:' || key where key like 'remind:%'")
+    n = len(pushed()), len(mails('b2@test.ke'))
+    peter.go(f'/home/{H["B2"]}').press('Remind')
+    g.wait_for_timeout(1500)
+    T('switched off means silence', (len(pushed()), len(mails('b2@test.ke'))) == n, (n, len(pushed()), len(mails('b2@test.ke'))))
+    t.get_by_role('switch', name='Payment reminders').click()
+    until(lambda: 'reminder' not in one("select off::text from public.prefs"))
+    call(POST + '/gone')
+    do("update private.told set key = 'oldest:' || key where key like 'remind:%'")
+    peter.go(f'/home/{H["B2"]}').press('Remind').say('on the way')
+    T('a phone that said no is forgotten', until(lambda: one('select count(*)::int from public.push_subs') == 0))
+    d = Person(B, permissions=['notifications']).sign_in('b2@test.ke')
+    d.g.evaluate('navigator.serviceWorker.ready.then(() => 1)')
+    cdp, found = d.c.new_cdp_session(d.g), []
+    cdp.on('ServiceWorker.workerRegistrationUpdated', lambda e: found.extend(r['registrationId'] for r in e['registrations']))
+    cdp.send('ServiceWorker.enable')
+    d.g.wait_for_timeout(300)
+    cdp.send('ServiceWorker.deliverPushMessage', dict(origin=APP, registrationId=found[-1], data=json.dumps(dict(title='KSh 5,876 is late', body='Test', href='https://evil.example'))))
+    shown = 'navigator.serviceWorker.ready.then(r => r.getNotifications()).then(l => l.map(n => [n.title, n.data.href]))'
+    until(lambda: d.g.evaluate(shown))
+    T('the phone shows it, and it leads only into Dirisha', d.g.evaluate(shown) == [['KSh 5,876 is late', '/']], d.g.evaluate(shown))
+    d.c.close()
+
+    # ───────────── moving out ─────────────
+    mercy.go('/my-home').sheet('Ask to move out', 'Send', leave_on=DAY, why='New job in Nakuru')
+    joseph.go('/').say('Homes to check')
+    joseph.press('Check the home').fill(joseph.open, **{'what:0': 'Broken window', 'amount:0': '1,500', 'file:0': PHOTO})
+    j.wait_for_timeout(400)
+    joseph.press('The home is checked', _in=joseph.open)
+    joseph.open.wait_for(state='detached')
+    T('the caretaker sees no deposit', 'Deposit' not in joseph.text() and '18,500' not in joseph.text(), joseph.text()[:500])
+    mercy.go('/my-home').say('Broken window')
+    peter.go('/todo')
+    left = due - 15000
+    back = 18500 - 1500 - left
+    T('deposit less damage less open bills', f'{back:,}' in peter.text(), peter.text()[:700])
+    peter.sheet('Agree and close', f'I gave back KSh {back:,}', ref='TLM1A2B3C4')
+    T('settled: nothing is owed on either side', until(lambda: one(f"select private.balance('{ten['B2']}')::int") == 0), one(f"select private.balance('{ten['B2']}')::int"))
+    mercy.go('/my-home').say(f'{back:,}')
+    T('she sees where it went', 'TLM1A2B3C4' in mercy.text())
+
+    # ───────────── reports ─────────────
+    laptop = Person(B, 1440, 900).sign_in('peter@test.ke', 'jacaranda-2027')
+    l = laptop.g
+    sums = sql("select coalesce(sum(total),0)::float s from public.bills where void_at is null")[0]['s']
+    for name, title in dict(sum='Overview', roll='Rent roll', owe='Who owes', homes='Empty homes', use='Water and electricity', pay='Payments', cost='Costs', tenants='Tenants', repairs='Repairs', deposits='Deposits', tax='Tax guide').items():
+        laptop.go('/reports').press(title)
+        laptop.fits('report ' + title)
+        with l.expect_download() as got:
+            laptop.press('Excel file')
+        z = zipfile.ZipFile(got.value.path())
+        T(f'report "{title}" opens as Excel', z.testzip() is None and 'xl/workbook.xml' in z.namelist() and 'NaN' not in laptop.text(), got.value.suggested_filename)
+    laptop.go('/reports?r=roll')
+    T('the rent roll adds up to the bills', f'{sums:,.0f}' in laptop.text().replace('.00', '') or f'{sums:,.2f}' in laptop.text(), (sums, laptop.text()[:600]))
+    l.get_by_label('Kind of home').select_option('3br')
+    T('a filter by kind of home', until(lambda: 'James Kariuki' in l.locator('table').first.inner_text() and 'Grace' not in l.locator('table').first.inner_text()))
+    T('the address keeps the filter', 'size=3br' in l.url)
+    l.reload()
+    T('also after loading again', 'Grace' not in l.locator('table').first.inner_text())
+    laptop.press('Clear')
+    l.get_by_label('Months', exact=True).select_option('own')
+    l.get_by_label('From', exact=True).fill('2024-01')
+    T('older months are fetched', until(lambda: 'from=2024-01' in l.evaluate('location.href')))
+    laptop.go('/reports?r=roll')
+    l.get_by_role('button', name='Home', exact=True).first.click()
+    first = l.locator('tbody tr').first.inner_text()
+    l.locator('th button').first.click()
+    T('a table can be sorted', l.locator('tbody tr').first.inner_text() != first)
+    l.get_by_role('button', name=re.compile('^Save ')).first.click()
+    with l.expect_download() as got:
+        l.get_by_role('button', name='CSV file').click()
+    csv = open(got.value.path(), encoding='utf-8-sig').read()
+    T('CSV: a name never becomes a formula', "'=1+1" in csv and '\n=1+1' not in csv and ',=1+1' not in csv, csv[:300])
+    laptop.go('/costs/new').fits('add a cost')
+    laptop.fill(amount='6,200', kind='repair', note='New pump for the tank').press('Save cost').say('It counts in your reports now')
+    laptop.go('/reports?r=cost').say('New pump for the tank')
+    l.get_by_role('button', name=re.compile(r'\d')).filter(has_text=re.compile('Dec|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov')).last.click()
+    laptop.open.wait_for()
+    laptop.fill(laptop.open, why='Entered twice').press('Cancel the cost', _in=laptop.open)
+    laptop.open.wait_for(state='detached')
+    T('a cost is cancelled, not deleted', one('select void_why from public.costs') == 'Entered twice')
+    laptop.go('/reports').press('Make your own')
+    l.get_by_label('Show', exact=True).select_option(index=1)
+    laptop.g.get_by_label('Name', exact=True).fill('My own chart')
+    laptop.press('Keep on my first page').say('on your first page now')
+    laptop.go('/').say('My own chart')
+    laptop.sheet('Remove', 'Remove the chart')
+    T('and removed again', until(lambda: one('select count(*)::int from public.charts') == 0))
+
+    # ───────────── the caretaker and money, everywhere ─────────────
+    for path in ('/', '/properties', f'/properties/{B1}', f'/home/{H["A1"]}', f'/home/{H["A3"]}', '/readings', '/issues', '/notices', '/settings'):
+        joseph.go(path).fits('caretaker ' + path)
+        T('no amounts for the caretaker on ' + path, not re.search(r'KSh|22,390|28,376|18,500|26,000', j.content()), path)
+    for path in ('/reports', '/todo', '/payments/new', '/costs/new', '/tenants/new', '/properties/new', f'/properties/{B1}/edit', f'/bills/{bills["A1"]["id"]}', f'/receipts/{receipt}', '/history', '/pay', '/bills', '/my-home'):
+        joseph.go(path)
+        T('closed to the caretaker: ' + path, not re.search(r'KSh|22,390|18,500', j.content()), j.url)
+
+    # ───────────── another landlord tries everything ─────────────
+    rival = Person(B).sign_up('rival@test.ke')
+    r = rival.g
+    r.wait_for_url('**/start')
+    rival.fill(name='Rival Homes', contact='Rita Rival', phone='0733 000 000').press('Go on')
+    r.wait_for_url('**/properties/new')
+    rival.go('/').say('Add your first property')
+    for path in ('/', '/reports', '/todo', '/properties', '/add', '/readings', '/issues', '/notices', '/settings', '/history', '/payments/new', '/costs/new', '/tenants/new'):
+        rival.go(path).fits('empty account ' + path)
+        T('an empty account is no dead end: ' + path, 'went wrong' not in rival.text().lower() and 'Jacaranda' not in rival.text().replace('Jacaranda Homes', ''), rival.text()[:200])
+    for path in (f'/properties/{B1}', f'/properties/{B1}/edit', f'/home/{H["A1"]}', f'/bills/{bills["A1"]["id"]}', f'/receipts/{receipt}', f'/readings?b={B1}', f'/tenants/new?b={B1}', f'/reports?b={B1}'):
+        rival.go(path)
+        T('nothing for the rival on ' + path, not any(n in r.content().replace('placeholder="Jacaranda Court"', '') for n in (*others, 'Mercy Ach', 'Jacaranda Court')), (r.url, rival.text()[:200]))
+    T('no file, no photo', rival.get('/file?p=' + paths['Copy of the ID']).status == 404 and rival.get('/photo/' + photo).status == 404)
+    T('no climbing out of the folder', all(rival.get('/file?p=' + x).status == 404 for x in ('../../etc/passwd', paths['Copy of the ID'] + '/../x', '%00', '')))
+    send = lambda who, **k: who.g.request.post(APP + '/api/readings', multipart=dict(data=json.dumps(dict(building=B1, period=MONTH, rows=[dict(unit_id=H['B4'], kind='water', value='1')]))), **k)
+    T('no readings into another account', send(rival, headers={'origin': APP}).status == 404)
+    T('no readings from another website', send(joseph, headers={'origin': 'https://evil.example'}).status == 403)
+    T('signing out from another website does nothing', rival.g.request.post(APP + '/sign-out', headers={'origin': 'https://evil.example'}, max_redirects=0).status == 403)
+    # the forms of the landlord, sent by the rival with the landlord's numbers in them
+    rival.go('/properties/new').fill(name='Acacia House', floors='1', each='1', **{'rent:1br': '9000'}, water_price='0', power_price='0').press('Add property')
+    r.wait_for_url('**/tenants/new**')
+    mine = one("select u.id from public.units u join public.buildings b on b.id = u.building_id where b.name = 'Acacia House'")
+    rival.go(f'/home/{mine}').press('Edit home')
+    r.evaluate("id => (document.querySelector('dialog[open] [name=id]').value = id)", H['A1'])
+    rival.fill(rival.open, label='Stolen').press('Save', _in=rival.open)
+    r.wait_for_timeout(900)
+    T('a changed number in a form changes nothing', one(f"select label from public.units where id = '{H['A1']}'") == 'A1')
+
+    # ───────────── what a page tells the browser ─────────────
+    h = paper.get('/sign-in').headers
+    T('security headers', "default-src 'none'" in h['content-security-policy'] and "'unsafe-inline'" not in h['content-security-policy'] and h['x-frame-options'] == 'DENY' and h['x-content-type-options'] == 'nosniff' and 'max-age' in h['strict-transport-security'] and 'x-powered-by' not in h, h)
+    for path in ('/', '/settings', '/reports', '/welcome'):
+        html = laptop.get(path).text()
+        T('no key and no database address in the page ' + path, not re.search(r'3099|service_role|supabase|sb_secret|eyJhbGci', html), path)
+    for to in ('https://evil.example', '//evil.example', '/\\evil.example', 'javascript:alert(1)'):
+        x = Person(B).go('/sign-in?next=' + to).fill(email='rival@test.ke', password='jacaranda-2028')
+        x.press('Sign in')
+        x.g.wait_for_url(lambda u: '/sign-in' not in u)
+        T('sign in never leads to another website', x.g.url.startswith(APP), x.g.url)
+        x.c.close()
+    x = Person(B).go('/sign-in')
+    for i in range(12):
+        x.fill(email='a1@test.ke', password=f'guess-number-{i}').press('Sign in')
+        until(lambda: x.g.locator('.bad').first.inner_text() != '' and x.g.locator('.form .btn').get_attribute('aria-busy') == 'false')
+    T('guessing passwords is slowed down', 'Too many tries' in x.text(), x.text()[-200:])
+    before = one('select count(*)::int from auth.users')
+    x.go('/forgot').fill(email='nobody@test.ke').g.locator('.form .btn').click()
+    x.g.wait_for_timeout(800)
+    T('"forgot" does not tell who has an account', 'nobody@test.ke' in x.text() and not mails('nobody@test.ke') and one('select count(*)::int from auth.users') == before)
+    x.go('/forgot').fill(email='peter@test.ke').g.locator('.form .btn').click()
+    until(lambda: any('new password' in m['subject'] for m in mails('peter@test.ke')))
+    link = re.search(r'http://localhost:3100/confirm\S+', [m for m in mails('peter@test.ke') if 'new password' in m['subject']][-1]['text'])[0]
+    x.go(link).press('Go on')
+    x.g.wait_for_url('**/new-password')
+    x.fill(password='jacaranda-2028').press('Save and go on')
+    x.g.wait_for_url(APP + '/')
+    peter.go('/')
+    T('a new password signs other phones out', until(lambda: (peter.go('/reports') and '/reports' not in g.url), 5), g.url)
+    T('no script errors anywhere', not Person.errors, Person.errors[:5])
+finish()

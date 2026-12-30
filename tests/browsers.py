@@ -1,40 +1,94 @@
-# The same app in Firefox and in WebKit, the engine of Safari. Run after tests/app_test.py. Paths of the browsers: FIREFOX, GECKODRIVER, WEBKIT
-import json, os, sys, time, urllib.request
+"""The same app in Firefox and in WebKit, the engine of Safari. First: bash tests/up.sh, then load tests/seed.sql.
+Where the browsers are: FIREFOX, GECKODRIVER, WEBKIT"""
 from selenium import webdriver
-U = 'http://localhost:3100'; ok = bad = 0; SHOT = os.environ.get('SHOTS')
-sql = lambda q: json.loads(urllib.request.urlopen(urllib.request.Request('http://localhost:3099/test/sql', q.encode())).read())
-def ff():
+from kit import *
+
+env = os.environ.get
+
+
+def firefox():
     from selenium.webdriver.firefox.options import Options
     from selenium.webdriver.firefox.service import Service
-    o = Options(); o.binary_location = os.environ.get('FIREFOX', '/tmp/ff/firefox/bin/FirefoxApp/firefox'); o.add_argument('-headless'); return webdriver.Firefox(options=o, service=Service(os.environ.get('GECKODRIVER', '/tmp/ff/geckodriver/bin/geckodriver')))
-def wk():
+
+    o = Options()
+    o.binary_location = env('FIREFOX', '/usr/bin/firefox')
+    o.add_argument('-headless')
+    return webdriver.Firefox(options=o, service=Service(env('GECKODRIVER', '/usr/bin/geckodriver')))
+
+
+def webkit():
     from selenium.webdriver.webkitgtk.options import Options
     from selenium.webdriver.webkitgtk.service import Service
-    o = Options(); o.binary_location = os.environ.get('WEBKIT', '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser'); o.add_argument('--automation'); return webdriver.WebKitGTK(options=o, service=Service('/usr/bin/WebKitWebDriver'))
-bill = sql("select id from public.bills where void_at is null limit 1")[0]['id']; pay = sql("select id from public.payments limit 1")[0]['id']; home = sql("select id from public.units where label='C5'")[0]['id']
-OVER = """const W=document.documentElement.clientWidth,o=[];if(document.documentElement.scrollWidth>W)o.push('wide');for(const e of document.querySelectorAll('h1,h2,p,a,button,input,select,strong,small,td')){if(e.closest('.scroll,.hide,.shot-btn')||!e.offsetWidth)continue;const r=e.getBoundingClientRect();if(r.right>W+1||r.left<-1)o.push(e.tagName+(e.textContent||e.name).slice(0,20))}return o.slice(0,4)"""
-for n, mk in (('firefox', ff), ('webkit', wk)):
-    d = mk(); J = d.execute_script; css = lambda s: d.find_element('css selector', s)
-    def T(a, c, x=''):
-        global ok, bad
-        if c: ok += 1
-        else: bad += 1; print('FAIL', n, a, str(x)[:300])
-    def until(f, s=9):
-        t = time.time()
-        while time.time() - t < s:
-            try:
-                if f(): return True
-            except Exception: pass
-            time.sleep(.1)
-        return False
-    d.set_window_size(500, 860); d.get(U + '/sign-in'); time.sleep(.6); css('[name=email]').send_keys('peter@test.ke'); css('[name=password]').send_keys('jacaranda-2028'); css('.btn').click(); T('signs in', until(lambda: css('.tabs')), d.current_url)
-    for w, h in ((500, 860), (1440, 900)):
-        d.set_window_size(w, h)
-        for u in ('/', '/readings', '/payments', '/reports', '/settings', '/history', f'/home/{home}', f'/bills/{bill}', f'/receipts/{pay}', '/buildings/new'):
-            d.get(U + u); until(lambda: css('.tabs')); time.sleep(.25); T(f'{w} {u[:12]}', d.current_url.startswith(U + u) and not J(OVER), J(OVER))
-            if u == '/': T(f'{w} tabs in place', (J("return document.querySelector('.tabs').getBoundingClientRect().top/innerHeight") > .8) == (w == 500)); T(f'{w} windows have their pictures', J("return getComputedStyle(document.querySelector('.glass')).backgroundImage").count('webp') == 1)
-            if SHOT and u in ('/', f'/receipts/{pay}'): d.save_screenshot(f"{SHOT}/{n}-{w}{u.split('/')[1]}.png")
-    d.set_window_size(500, 860); d.get(U + f'/home/{home}'); until(lambda: css('.tabs')); time.sleep(.5); J("[...document.querySelectorAll('button')].find(b=>b.innerText.trim()=='Edit home').click()"); T('sheet opens', until(lambda: css('dialog[open] [name=rent]').is_displayed())); r = css('dialog[open] [name=rent]'); r.clear(); v = '19000' if n == 'firefox' else '19500'; r.send_keys(v); J("[...document.querySelectorAll('dialog[open] .btn')].at(-1).click()"); T('saves and closes', until(lambda: str(sql(f"select rent::int r from public.units where id='{home}'")[0]['r']) == v) and until(lambda: not d.find_elements('css selector', 'dialog[open]')))
-    d.get(U + '/readings'); until(lambda: css('.dial')); time.sleep(.8); i = d.find_elements('css selector', '.dial > input:not(:disabled)')[0 if n == 'firefox' else 1]; i.clear(); i.send_keys('120'); J('document.activeElement.blur()'); T('a reading saves by itself', until(lambda: len(sql(f"select 1 from public.readings where unit_id='{home}'")) == (1 if n == 'firefox' else 2)))
-    d.get(U + '/payments?add=1'); T('payment sheet', until(lambda: css('dialog[open] textarea').is_displayed())); css('dialog[open] textarea').send_keys('TLK4H7X2QZ Confirmed. You have received Ksh500.00 from JAMES KARIUKI 0712000003 on 5/12/26 at 8:24 AM.'); T('reads the message', until(lambda: css('dialog[open] [name=amount]').get_attribute('value') == '500')); d.quit()
-print(ok, 'passed', bad, 'failed'); sys.exit(1 if bad else 0)
+
+    o = Options()
+    o.binary_location = env('WEBKIT', '/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser')
+    o.add_argument('--automation')
+    return webdriver.WebKitGTK(options=o, service=Service('/usr/bin/WebKitWebDriver'))
+
+
+home = one("select u.id from public.units u join public.tenancies t on t.unit_id = u.id where t.name = 'Mercy Achieng'")
+yard = one("select id from public.buildings where name = 'Jacaranda Court'")
+bill, pay = one('select id from public.bills limit 1'), one('select id from public.payments limit 1')
+OUT_NOW = f'return ({OUT})()'
+PAGES = {
+    'peter': ['/', '/properties', f'/properties/{yard}', f'/properties/{yard}/edit', '/properties/new', f'/home/{home}', '/readings', '/reports', '/reports?r=owe', '/reports?r=make', '/todo', '/settings', '/payments/new', f'/bills/{bill}', f'/receipts/{pay}'],
+    'joseph': ['/', '/readings', '/issues'],
+    'mercy': ['/', '/bills', '/pay', '/issues', '/my-home', '/settings'],
+}
+for n, (name, start) in enumerate(dict(firefox=firefox, webkit=webkit).items()):
+    for who, pages in PAGES.items():
+        d = start()
+        J, css = d.execute_script, lambda s: d.find_element('css selector', s)
+
+        def soon(f, seconds=10):
+            def quiet():
+                try:
+                    return f()
+                except Exception:
+                    return False
+
+            return until(quiet, seconds)
+
+        d.set_window_size(500, 860)
+        d.get(APP + '/sign-in')
+        time.sleep(0.6)
+        css('[name=email]').send_keys(who + '@test.ke')
+        css('[name=password]').send_keys('jacaranda-2028')
+        css('.form .btn').click()
+        T(f'{name}: {who} signs in', soon(lambda: css('.dock')), d.current_url)
+        for w, h in ((500, 860), (1440, 900)):
+            d.set_window_size(w, h)
+            for path in pages:
+                d.get(APP + path)
+                soon(lambda: css('.dock'))
+                time.sleep(0.25)
+                T(f'{name} {who} {path[:30]} {w}', d.current_url.startswith(APP + path) and not J(OUT_NOW), J(OUT_NOW))
+                if SHOTS and path == '/':
+                    d.save_screenshot(f'{SHOTS}/{name}-{who}-{w}.png')
+        press = lambda words: J("[...document.querySelectorAll('button')].find(b => b.offsetWidth && b.innerText.trim() == arguments[0]).click()", words)
+        if who == 'peter':
+            d.get(APP + f'/properties/{yard}')
+            soon(lambda: css('.fac button.u'))
+            time.sleep(0.5)
+            J("document.querySelector('.fac button.u').click()")
+            T(f'{name}: the door opens', soon(lambda: css('.knock.ready')))
+            d.get(APP + f'/home/{home}')
+            time.sleep(0.8)
+            press('Edit home')
+            soon(lambda: css('dialog[open] [name=rent]').is_displayed())
+            rent = str(19000 + n * 500)
+            css('dialog[open] [name=rent]').clear()
+            css('dialog[open] [name=rent]').send_keys(rent)
+            J("[...document.querySelectorAll('dialog[open] .btn')].at(-1).click()")
+            T(f'{name}: a sheet saves and closes', soon(lambda: str(one(f"select rent::int from public.units where id = '{home}'")) == rent) and soon(lambda: not d.find_elements('css selector', 'dialog[open]')))
+            d.get(APP + '/payments/new')
+            soon(lambda: css('textarea'))
+            time.sleep(0.6)
+            css('textarea').send_keys('TLK4H7X2QZ Confirmed. You have received Ksh500.00 from MERCY ACHIENG 0712000017 on 5/12/26 at 8:24 AM.')
+            T(f'{name}: reads the M-Pesa message', soon(lambda: css('[name=amount]').get_attribute('value') == '500'))
+            d.get(APP + '/reports')
+            time.sleep(1)
+            press('Rent roll')
+            T(f'{name}: reports change at once', soon(lambda: 'Every home' in css('main').text))
+        d.quit()
+finish()

@@ -118,7 +118,7 @@ createServer(async (q, r) => {
   try {
     if (p === '/test/reset') {
       known.clear();
-      sql('truncate auth.users, public.accounts, private.tries, storage.objects cascade');
+      sql('truncate auth.users, public.accounts, private.tries, private.told, storage.objects cascade');
       files = {};
       refresh = new Map();
       links = new Map();
@@ -227,19 +227,26 @@ createServer(async (q, r) => {
         return null;
       }
     };
-    const f = /^\/storage\/v1\/object\/(?:authenticated\/)?meters\/(.+)$/.exec(p);
+    const f = /^\/storage\/v1\/object\/(?:authenticated\/)?(meters|files)\/(.+)$/.exec(p);
+    const gone = /^\/storage\/v1\/object\/(meters|files)$/.exec(p);
+    if (gone && m === 'DELETE') {
+      for (const n of json().prefixes)
+        if (may(`delete from storage.objects where bucket_id = ${lit(gone[1])} and name = ${lit(n)} returning id`))
+          delete files[n];
+      return out(200, []);
+    }
     if (f && m === 'POST') {
-      if (raw.length > 2097152) return out(413, { message: 'too large' });
-      if (may(`insert into storage.objects (bucket_id, name) values ('meters', ${lit(f[1])})`) === null)
+      if (raw.length > (f[1] === 'meters' ? 2097152 : 4194304)) return out(413, { message: 'too large' });
+      if (may(`insert into storage.objects (bucket_id, name) values (${lit(f[1])}, ${lit(f[2])})`) === null)
         return out(403, { message: 'new row violates row-level security policy' });
-      files[f[1]] = { type: q.headers['content-type'], data: raw };
-      return out(200, { Key: f[1], path: f[1], Id: '1' });
+      files[f[2]] = { type: q.headers['content-type'], data: raw };
+      return out(200, { Key: f[2], path: f[2], Id: '1' });
     }
     if (f) {
-      if (!may(`select id from storage.objects where bucket_id = 'meters' and name = ${lit(f[1])}`))
+      if (!may(`select id from storage.objects where bucket_id = ${lit(f[1])} and name = ${lit(f[2])}`))
         return out(400, { message: 'Object not found' });
-      r.writeHead(200, { 'Content-Type': files[f[1]].type });
-      return r.end(files[f[1]].data);
+      r.writeHead(200, { 'Content-Type': files[f[2]].type });
+      return r.end(files[f[2]].data);
     }
     out(404, { message: 'not found ' + p });
   } catch (x) {
