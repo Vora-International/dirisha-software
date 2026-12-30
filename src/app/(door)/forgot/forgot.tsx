@@ -1,5 +1,5 @@
 'use client';
-import { forgot } from '@/app/actions';
+import { forgot } from '@/actions/door';
 import { Field, Form } from '@/ui/kit';
 export const Forgot = () => (
   <>

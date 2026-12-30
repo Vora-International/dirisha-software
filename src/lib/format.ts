@@ -109,3 +109,13 @@ export function words(amount: number) {
     (cents ? ` and ${small(cents)} cents` : '');
   return s[0].toUpperCase() + s.slice(1);
 }
+
+/** Mercy Achieng becomes MA */
+export const initials = (n: string) =>
+  n
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((x) => x[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();

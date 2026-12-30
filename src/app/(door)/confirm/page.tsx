@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { confirm } from '@/app/actions';
+import { confirm } from '@/actions/door';
 import { Form } from '@/ui/kit';
 export const metadata: Metadata = { title: 'Confirm', referrer: 'no-referrer' };
 // A button, not an automatic visit: many email programs open links by themselves and would use the link up

@@ -12,7 +12,7 @@ export default async function Open({ params }: PageProps<'/p/[token]'>) {
   if (!p) notFound();
   const owed = Number(p.owed);
   return (
-    <main className="narrow open">
+    <main className="narrow wide-paper">
       <header className="noprint">
         <h1>{title(p)}</h1>
         <p className="soft">
@@ -26,13 +26,13 @@ export default async function Open({ params }: PageProps<'/p/[token]'>) {
         </p>
       </header>
       <Paper p={p} />
-      <div className="row noprint">
+      <div className="btns noprint">
         <Go href={`/p/${token}/pdf`} icon="file" out>
           Save as PDF
         </Go>
         <Print />
       </div>
-      <p className="soft center noprint">
+      <p className="soft noprint">
         Questions? Call {p.account.name} on{' '}
         <a href={`tel:${p.account.phone.replace(/[^\d+]/g, '')}`}>{p.account.phone}</a>.
       </p>

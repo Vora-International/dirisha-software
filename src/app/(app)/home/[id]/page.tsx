@@ -1,438 +1,665 @@
 import type { Metadata } from 'next';
-import Link from '@/ui/link';
 import { notFound } from 'next/navigation';
+import { archiveHome, saveHome } from '@/actions/homes';
+import { makeBills } from '@/actions/money';
 import {
+  addFile,
   addTenant,
-  archiveHome,
-  endTenancy,
+  askMove,
   forgetTenant,
-  makeBills,
+  inviteTenant,
   nextCharge,
-  saveHome,
+  removeFile,
   saveTenant,
-} from '@/app/actions';
+} from '@/actions/tenants';
 import { check, id as uuid } from '@/lib/act';
 import { db } from '@/lib/db';
-import { day, kes, month, monthName, num, paperNo, shortDay, today, units, wa } from '@/lib/format';
-import { me, type Building } from '@/lib/session';
-import { Icon } from '@/ui/icon';
-import { Check, Field, Form, Go, Money, Sheet } from '@/ui/kit';
+import { day, kes, month, monthName, num, paperNo, shortDay, today, units, wa, initials } from '@/lib/format';
+import { HOW } from '@/lib/papers';
+import { homes, me, todo, type Building } from '@/lib/session';
+import { SIZE, type Size } from '@/lib/types';
+import { AddFile } from '@/ui/add-file';
+import { Bar } from '@/ui/bar';
+import { Chart } from '@/ui/chart';
+import { Issue } from '@/ui/issue';
+import { Check, Choice, Field, Form, Go, Money, Row, Sheet } from '@/ui/kit';
+import { Meter } from '@/ui/meter';
+import { Move } from '@/ui/move';
+import { Tag } from '@/ui/plate';
+import { Sizes } from '@/ui/property-fields';
+import { Remind } from '@/ui/remind';
 
 type Bill = {
   id: string;
   number: number;
   period: string;
   total: number;
+  water_units: number | null;
+  power_units: number | null;
+  rent: number;
+  water: number;
+  power: number;
+  wifi: number;
+  service: number;
+  extra: number;
   void_at: string | null;
-  sent_at: string | null;
   created_at: string;
-  due_on: string;
 };
-type Pay = { id: string; number: number; paid_on: string; amount: number; void_at: string | null; created_at: string };
+type Pay = {
+  id: string;
+  number: number;
+  paid_on: string;
+  amount: number;
+  method: keyof typeof HOW;
+  void_at: string | null;
+  created_at: string;
+};
 type Tenancy = {
   id: string;
   name: string;
   phone: string;
   email: string;
+  kin: string;
   rent: number;
   deposit: number;
   opening: number;
+  damages: number;
+  refunded: number;
+  wifi: boolean;
+  user_id: string | null;
   next_name: string;
   next_amount: number;
   start_date: string;
   end_date: string | null;
   bills: Bill[];
   payments: Pay[];
+  files: { id: string; name: string; path: string; shared: boolean; created_at: string }[];
 };
 export const metadata: Metadata = { title: 'Home' };
+const live = (x: { void_at: string | null }) => !x.void_at;
+const owes = (x: Tenancy) =>
+  Number(x.opening) +
+  Number(x.damages) +
+  Number(x.refunded) +
+  x.bills.filter(live).reduce((a, b) => a + Number(b.total), 0) -
+  x.payments.filter(live).reduce((a, p) => a + Number(p.amount), 0);
 
-export default async function Home({ params, searchParams }: PageProps<'/home/[id]'>) {
+function Book({ x }: { x: Tenancy }) {
+  const list = [
+    ...x.bills.map((b) => ({
+      at: b.created_at,
+      href: `/bills/${b.id}`,
+      name: `Bill for ${monthName(b.period)}`,
+      sub: paperNo('bill', b.number),
+      amount: num(b.total),
+      gone: !!b.void_at,
+      plus: false,
+    })),
+    ...x.payments.map((p) => ({
+      at: p.created_at,
+      href: `/receipts/${p.id}`,
+      name: p.method === 'deposit' ? 'From the deposit' : 'Payment',
+      sub: `${paperNo('receipt', p.number)}, ${shortDay(p.paid_on)}, ${HOW[p.method]}`,
+      amount: num(p.amount),
+      gone: !!p.void_at,
+      plus: true,
+    })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  return (
+    <>
+      {Number(x.refunded) ? <Row title="Given back when they left" end={num(x.refunded)} /> : null}
+      {Number(x.damages) ? <Row title="Damage when they left" end={num(x.damages)} /> : null}
+      {list.map((b) => (
+        <Row
+          key={b.href}
+          href={b.href}
+          title={b.name}
+          sub={b.sub + (b.gone ? ', cancelled' : '')}
+          gone={b.gone}
+          end={<span className={b.plus ? 'grn' : ''}>{(b.plus ? '+' : '') + b.amount}</span>}
+        />
+      ))}
+      {Number(x.opening) ? (
+        <Row
+          title={Number(x.opening) > 0 ? 'Owed from before' : 'Paid ahead from before'}
+          end={num(Math.abs(x.opening))}
+        />
+      ) : null}
+      {!list.length && !Number(x.opening) ? <p className="none">Bills and payments show here.</p> : null}
+    </>
+  );
+}
+
+export default async function Home({ params }: PageProps<'/home/[id]'>) {
   const { id } = await params,
-    m = month((await searchParams).m as string),
     user = await me(),
-    s = await db();
-  if (!uuid.safeParse(id).success) notFound();
-  const u = check(
-    await s
+    s = await db(),
+    now = (await homes()).find((h) => h.id === id);
+  if (!uuid.safeParse(id).success || !now) notFound();
+  const waiting = await todo(),
+    issues = waiting.issues.filter((i) => i.unit === id),
+    move = waiting.moves.find((m) => m.unit === id);
+  const reads = check(
+      await s
+        .from('readings')
+        .select('id, kind, period, value, photo')
+        .eq('unit_id', id)
+        .order('period', { ascending: false })
+        .limit(26),
+    ) as { id: string; kind: 'water' | 'power'; period: string; value: number; photo: string | null }[],
+    last = (k: string) => reads.find((r) => r.kind === k);
+  const meters = (starts: { water: number | null; power: number | null }, has: { water: boolean; power: boolean }) =>
+    has.water || has.power ? (
+      <section className="card">
+        <h2>Meters</h2>
+        <div className="g2 flush">
+          {(['water', 'power'] as const)
+            .filter((k) => has[k])
+            .map((k) => {
+              const r = last(k),
+                v = r ? Number(r.value) : Number(starts[k] ?? 0);
+              return (
+                <div key={k}>
+                  <Meter kind={k} value={v} />
+                  <p className="mcap">
+                    {k === 'water' ? 'Water' : 'Electricity'}
+                    <b className="num">{units(v)}</b>
+                    {r ? monthName(r.period) : 'When they moved in'}
+                    {r?.photo ? (
+                      <>
+                        ,{' '}
+                        <a href={`/photo/${r.id}`} target="_blank">
+                          photo
+                        </a>
+                      </>
+                    ) : null}
+                  </p>
+                </div>
+              );
+            })}
+        </div>
+        <div className="btns">
+          <Go href={`/readings?b=${now.building}`} kind="quiet" icon="camera">
+            Enter readings
+          </Go>
+        </div>
+      </section>
+    ) : null;
+
+  // ── a caretaker sees the person, the meters and what is broken, never the money ──
+  if (!user.runs) {
+    const l = check(await s.rpc('meters', { p_building: now.building, p_period: month() + '-01' })) as {
+        unit: string;
+        kind: string;
+        last: number | null;
+      }[],
+      has = (k: string) => l.some((x) => x.unit === id && x.kind === k),
+      start = (k: string) => l.find((x) => x.unit === id && x.kind === k)?.last ?? null;
+    return (
+      <>
+        <Bar title={`Home ${now.label}`} sub={SIZE[now.size]} back={`/properties/${now.building}`} />
+        <div className="cols">
+          <div>
+            <section className="card">
+              <div className="bh">
+                <span>
+                  <h2>{now.tenant ?? 'Nobody lives here'}</h2>
+                  {now.since ? <small>Since {day(now.since)}</small> : null}
+                </span>
+                <Tag state={now.state} />
+              </div>
+              {now.phone ? (
+                <div className="btns">
+                  <a className="btn quiet" href={`tel:${now.phone.replace(/[^\d+]/g, '')}`}>
+                    Call {now.phone}
+                  </a>
+                </div>
+              ) : null}
+            </section>
+            {meters({ water: start('water'), power: start('power') }, { water: has('water'), power: has('power') })}
+          </div>
+          <div>
+            {move ? <Move m={move} money={false} /> : null}
+            {issues.map((i) => (
+              <Issue key={i.id} i={i} />
+            ))}
+            <Go href={`/issues?new=1&u=${id}`} kind="quiet" icon="warn">
+              Something is broken here
+            </Go>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  const [u, all] = await Promise.all([
+    s
       .from('units')
-      .select('id, label, rent, has_water, has_power, archived_at, buildings(id, name, water_price, power_price)')
+      .select(
+        'id, label, size, floor, rent, has_water, has_power, buildings(id, name, water_price, power_price, wifi_price)',
+      )
       .eq('id', id)
       .eq('account_id', user.account.id)
-      .maybeSingle(),
-  ) as unknown as {
-    id: string;
-    label: string;
-    rent: number;
-    has_water: boolean;
-    has_power: boolean;
-    buildings: Pick<Building, 'id' | 'name' | 'water_price' | 'power_price'>;
-  } | null;
-  if (!u) notFound();
-  const [all, reads] = await Promise.all([
+      .single()
+      .then(
+        (r) =>
+          check(r) as unknown as {
+            id: string;
+            label: string;
+            size: Size;
+            floor: number;
+            rent: number;
+            has_water: boolean;
+            has_power: boolean;
+            buildings: Pick<Building, 'id' | 'name' | 'water_price' | 'power_price' | 'wifi_price'>;
+          },
+      ),
     s
       .from('tenancies')
       .select(
-        'id, name, phone, email, rent, deposit, opening, next_name, next_amount, start_date, end_date, bills(id, number, period, total, void_at, sent_at, created_at, due_on), payments(id, number, paid_on, amount, void_at, created_at)',
+        'id, name, phone, email, kin, rent, deposit, opening, damages, refunded, wifi, user_id, next_name, next_amount, start_date, end_date, bills(id, number, period, total, water_units, power_units, rent, water, power, wifi, service, extra, void_at, created_at), payments(id, number, paid_on, amount, method, void_at, created_at), files(id, name, path, shared, created_at)',
       )
       .eq('unit_id', id)
       .order('start_date', { ascending: false })
-      .then((r) => check(r) as Tenancy[]),
-    s
-      .from('readings')
-      .select('id, kind, period, value, photo')
-      .eq('unit_id', id)
-      .order('period', { ascending: false })
-      .limit(24)
-      .then((r) => check(r) as { id: string; kind: string; period: string; value: number; photo: string | null }[]),
+      .then((r) => check(r) as unknown as Tenancy[]),
   ]);
-  const t = all.find((x) => !x.end_date || x.end_date >= today()),
-    past = all.filter((x) => x !== t),
-    live = (x: { void_at: string | null }) => !x.void_at;
-  const owes = (x: Tenancy) =>
-    Number(x.opening) +
-    x.bills.filter(live).reduce((a, b) => a + Number(b.total), 0) -
-    x.payments.filter(live).reduce((a, p) => a + Number(p.amount), 0);
-  const bill = t?.bills.find((b) => b.period.startsWith(m) && !b.void_at),
+  const t = all.find((x) => x.id === now.tenancy),
+    past = all.filter((x) => x !== t && x.end_date),
     owed = t ? owes(t) : 0,
-    months = [...new Set(reads.map((r) => r.period))].slice(0, 12);
-  const book = (x: Tenancy) =>
-    [
-      ...x.bills.map((b) => ({
-        at: b.created_at,
-        href: `/bills/${b.id}`,
-        name: `Bill for ${monthName(b.period)}`,
-        sub: paperNo('bill', b.number),
-        amount: num(b.total),
-        gone: !!b.void_at,
-        plus: false,
-      })),
-      ...x.payments.map((p) => ({
-        at: p.created_at,
-        href: `/receipts/${p.id}`,
-        name: 'Payment',
-        sub: `${paperNo('receipt', p.number)}, ${shortDay(p.paid_on)}`,
-        amount: num(p.amount),
-        gone: !!p.void_at,
-        plus: true,
-      })),
-    ].sort((a, b) => b.at.localeCompare(a.at));
-  const Book = ({ x }: { x: Tenancy }) => {
-    const list = book(x);
-    return (
-      <ul className="list">
-        {list.map((b) => (
-          <li key={b.href} className={b.gone ? 'gone' : ''}>
-            <Link href={b.href}>
-              <span>
-                <strong>{b.name}</strong>
-                <small>
-                  {b.sub}
-                  {b.gone ? ', cancelled' : ''}
-                </small>
-              </span>
-              <b className={'num ' + (b.plus ? 'in' : '')}>
-                {b.plus ? '+' : ''}
-                {b.amount}
-              </b>
-              <Icon name="right" />
-            </Link>
-          </li>
-        ))}
-        {Number(x.opening) ? (
-          <li>
-            <div>
-              <span>
-                <strong>From before Dirisha</strong>
-              </span>
-              <b className="num">{num(x.opening)}</b>
-            </div>
-          </li>
-        ) : null}
-        {!list.length && !Number(x.opening) ? <li className="none">Bills and payments show here.</li> : null}
-      </ul>
-    );
-  };
+    bills = t ? t.bills.filter(live).sort((a, b) => a.period.localeCompare(b.period)) : [],
+    bill = bills.at(-1),
+    m = month(),
+    paid = t && bill ? Number(bill.total) - Math.max(0, Math.min(Number(bill.total), owed)) : 0,
+    wifi = Number(u.buildings.wifi_price) > 0;
+  const line = (name: string, n: number, sub?: string) =>
+    Number(n) ? <Row title={name} sub={sub} end={num(n)} /> : null;
+  const fields = (x?: Tenancy) => (
+    <>
+      <Field label="Name" name="name" defaultValue={x?.name} placeholder="Mercy Achieng" required />
+      <div className="pair">
+        <Field label="Phone" name="phone" type="tel" defaultValue={x?.phone} placeholder="0712 345 678" />
+        <Field label="Email" name="email" type="email" defaultValue={x?.email} hint="Bills and their login" />
+      </div>
+      <div className="pair">
+        <Money
+          label="Rent a month"
+          name="rent"
+          defaultValue={x?.rent ?? u.rent}
+          required
+          hint={x ? 'Counts from the next bill' : undefined}
+        />
+        <Money label="Deposit held" name="deposit" defaultValue={x?.deposit} placeholder="0" />
+      </div>
+      <Field label="Next of kin" name="kin" defaultValue={x?.kin} placeholder="Sister, 0733 000 000" maxLength={120} />
+      {wifi ? (
+        <Check name="wifi" label={`Has Wi-Fi, ${kes(u.buildings.wifi_price)} a month`} defaultChecked={x?.wifi} />
+      ) : null}
+    </>
+  );
   return (
     <>
-      <p className="back noprint">
-        <Link href={`/?b=${u.buildings.id}&m=${m}`}>
-          <Icon name="left" />
-          {u.buildings.name}
-        </Link>
-      </p>
-      <section className={'hero ' + (t ? (owed > 0 ? 'dark' : 'lit') : 'dark')}>
+      <Bar
+        title={`Home ${u.label}`}
+        sub={`${SIZE[u.size]}, ${u.buildings.name}`}
+        back={`/properties/${u.buildings.id}`}
+      />
+      <div className="cols tri">
         <div>
-          <small>Home {u.label}</small>
-          <h1>{t ? t.name : 'Empty'}</h1>
-          {t ? (
-            <p className="big num">
-              {owed > 0 ? kes(owed) : owed < 0 ? kes(-owed) : 'Paid'}
-              <small>{owed > 0 ? 'to pay' : owed < 0 ? 'paid in advance' : 'nothing to pay'}</small>
-            </p>
-          ) : (
-            <p>Rent {kes(u.rent)} a month</p>
-          )}
-        </div>
-      </section>
-      {user.runs ? (
-        <div className="row acts noprint">
           {t ? (
             <>
-              <Go href={`/payments?add=1&t=${t.id}`} icon="plus">
-                Add payment
-              </Go>
-              {bill ? (
-                <Go href={`/bills/${bill.id}`} kind="quiet" icon="file">
-                  {monthName(m).split(' ')[0]} bill
-                </Go>
-              ) : (
-                <Form action={makeBills} kind="quiet" label={`Make ${monthName(m).split(' ')[0]} bill`}>
-                  <input type="hidden" name="building" value={u.buildings.id} />
-                  <input type="hidden" name="period" value={m} />
-                  <input type="hidden" name="unit" value={u.id} />
-                </Form>
-              )}
-              {t.phone ? (
-                <Go href={`https://wa.me/${wa(t.phone)}`} kind="quiet" icon="phone" out>
-                  WhatsApp
-                </Go>
-              ) : null}
-            </>
-          ) : (
-            <Sheet label="Add tenant" title={`Who moves into ${u.label}?`} kind="" icon="plus">
-              <Form action={addTenant} label="Add tenant">
-                <input type="hidden" name="unit_id" value={u.id} />
-                <Field label="Name" name="name" placeholder="Mercy Achieng" required />
-                <Field label="Phone" name="phone" type="tel" placeholder="0712 345 678" />
-                <Field label="Email" name="email" type="email" hint="Bills and receipts go here" />
-                <div className="pair">
-                  <Money label="Rent a month" name="rent" defaultValue={u.rent} required />
-                  <Money label="Deposit held" name="deposit" placeholder="0" />
+              <section className="card">
+                <div className="bh">
+                  <i className="rb face">{initials(t.name)}</i>
+                  <span>
+                    <h2>{t.name}</h2>
+                    <small>Since {day(t.start_date)}</small>
+                  </span>
+                  <Tag state={now.state} />
                 </div>
-                <Field label="Moved in on" name="start_date" type="date" defaultValue={today()} required />
-                {u.has_water || u.has_power ? (
-                  <div className="pair">
-                    {u.has_water ? <Money label="Water meter now" name="water_start" /> : null}
-                    {u.has_power ? <Money label="Electricity meter now" name="power_start" /> : null}
+                <dl className="facts gap">
+                  <div>
+                    <dt>Phone</dt>
+                    <dd>{t.phone ? <a href={`tel:${t.phone.replace(/[^\d+]/g, '')}`}>{t.phone}</a> : 'Not added'}</dd>
                   </div>
-                ) : null}
-                <Money label="Owes from before" name="opening" placeholder="0" hint="Leave empty if nothing" />
-              </Form>
-            </Sheet>
-          )}
-        </div>
-      ) : null}
-      {t ? (
-        <>
-          <section>
-            <h2 className="gap">Bills and payments</h2>
-            <Book x={t} />
-          </section>
-          <section>
-            <h2 className="gap">Tenant</h2>
-            <dl className="facts">
-              <div>
-                <dt>Rent</dt>
-                <dd className="num">{kes(t.rent)}</dd>
-              </div>
-              <div>
-                <dt>Phone</dt>
-                <dd>{t.phone ? <a href={`tel:${t.phone.replace(/[^\d+]/g, '')}`}>{t.phone}</a> : 'Not added'}</dd>
-              </div>
-              <div>
-                <dt>Email</dt>
-                <dd>{t.email || 'Not added'}</dd>
-              </div>
-              <div>
-                <dt>Deposit</dt>
-                <dd className="num">{kes(t.deposit)}</dd>
-              </div>
-              <div>
-                <dt>Since</dt>
-                <dd>{day(t.start_date)}</dd>
-              </div>
-              {t.end_date ? (
-                <div>
-                  <dt>Leaves</dt>
-                  <dd>{day(t.end_date)}</dd>
-                </div>
-              ) : null}
-              {Number(t.next_amount) ? (
-                <div>
-                  <dt>On the next bill</dt>
-                  <dd className="num">
-                    {t.next_name}, {kes(t.next_amount)}
-                  </dd>
-                </div>
-              ) : null}
-            </dl>
-            {user.runs ? (
-              <div className="row noprint">
-                <Sheet label="Edit" title={t.name} icon="edit">
-                  <Form action={saveTenant} label="Save">
-                    <input type="hidden" name="id" value={t.id} />
-                    <Field label="Name" name="name" defaultValue={t.name} required />
-                    <Field label="Phone" name="phone" type="tel" defaultValue={t.phone} />
-                    <Field label="Email" name="email" type="email" defaultValue={t.email} />
-                    <div className="pair">
-                      <Money
-                        label="Rent a month"
-                        name="rent"
-                        defaultValue={t.rent}
-                        required
-                        hint="Counts from the next bill"
-                      />
-                      <Money label="Deposit held" name="deposit" defaultValue={t.deposit} />
+                  <div>
+                    <dt>Email</dt>
+                    <dd>{t.email || 'Not added'}</dd>
+                  </div>
+                  {t.kin ? (
+                    <div>
+                      <dt>Next of kin</dt>
+                      <dd>{t.kin}</dd>
                     </div>
-                  </Form>
-                </Sheet>
-                <Sheet label="One-off charge" title="Add to the next bill" icon="plus">
-                  <Form action={nextCharge} label="Save">
-                    <input type="hidden" name="id" value={t.id} />
-                    <Field
-                      label="What is it for?"
-                      name="next_name"
-                      placeholder="Broken window"
-                      defaultValue={t.next_name}
-                      required
-                    />
-                    <Money
-                      label="Amount"
-                      name="next_amount"
-                      defaultValue={Number(t.next_amount) || ''}
-                      required
-                      hint="Use a minus to take money off. 0 removes it."
-                    />
-                  </Form>
-                </Sheet>
-                {!t.end_date ? (
-                  <Sheet label="Moving out" title={`${t.name} moves out`}>
-                    <Form action={endTenancy} label="Save the last day" kind="danger">
-                      <p className="soft">
-                        {owed > 0 ? `${kes(owed)} is still to pay. ` : ''}The history stays. The home is free from this
-                        day.
-                      </p>
+                  ) : null}
+                  <div>
+                    <dt>Deposit held</dt>
+                    <dd className="num">{kes(t.deposit)}</dd>
+                  </div>
+                  <div>
+                    <dt>Own login</dt>
+                    <dd>{t.user_id ? 'Yes' : 'Not yet'}</dd>
+                  </div>
+                  {t.end_date ? (
+                    <div>
+                      <dt>Leaves</dt>
+                      <dd>{day(t.end_date)}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+                <div className="btns noprint">
+                  <Sheet label="Edit" title={t.name} icon="edit">
+                    <Form action={saveTenant} label="Save">
                       <input type="hidden" name="id" value={t.id} />
-                      <Field label="Last day" name="end_date" type="date" defaultValue={today()} required />
+                      {fields(t)}
                     </Form>
                   </Sheet>
+                  {t.phone ? (
+                    <Go href={`https://wa.me/${wa(t.phone)}`} kind="quiet" icon="phone" out>
+                      WhatsApp
+                    </Go>
+                  ) : null}
+                </div>
+                {!t.user_id && t.email ? (
+                  <div className="btns noprint">
+                    <Form action={inviteTenant} label="Invite to their own login" kind="quiet">
+                      <input type="hidden" name="id" value={t.id} />
+                    </Form>
+                  </div>
                 ) : null}
-              </div>
-            ) : null}
-          </section>
-        </>
-      ) : null}
-      {months.length ? (
-        <section>
-          <h2 className="gap">Meter readings</h2>
-          <div className="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Month</th>
-                  {u.has_water ? <th>Water</th> : null}
-                  {u.has_power ? <th>Electricity</th> : null}
-                </tr>
-              </thead>
-              <tbody>
-                {months.map((p) => {
-                  const cell = (k: string) => {
-                    const r = reads.find((x) => x.period === p && x.kind === k);
-                    return (
-                      <td key={k} className="num">
-                        {r ? (
-                          <>
-                            {units(r.value)}
-                            {r.photo ? (
-                              <a
-                                className="pic"
-                                href={`/photo/${r.id}`}
-                                target="_blank"
-                                aria-label="Photo of the meter"
-                              >
-                                <Icon name="camera" />
-                              </a>
-                            ) : null}
-                          </>
-                        ) : (
-                          ''
-                        )}
-                      </td>
-                    );
-                  };
-                  return (
-                    <tr key={p}>
-                      <td>{monthName(p)}</td>
-                      {u.has_water ? cell('water') : null}
-                      {u.has_power ? cell('power') : null}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : null}
-      {past.map((x) => (
-        <section key={x.id}>
-          <h2 className="gap">
-            {x.name}
-            <em>, until {day(x.end_date!)}</em>
-          </h2>
-          <p className="soft">
-            {owes(x) > 0
-              ? `${kes(owes(x))} still to pay`
-              : owes(x) < 0
-                ? `${kes(-owes(x))} to give back`
-                : 'All settled'}
-          </p>
-          <Book x={x} />
-          {user.runs && x.name !== 'Former tenant' ? (
-            <div className="row noprint">
-              {owes(x) > 0 ? (
-                <Go href={`/payments?add=1&t=${x.id}`} kind="quiet" icon="plus">
-                  Add payment
-                </Go>
+              </section>
+              <section className="card">
+                <small>
+                  {owed > 0
+                    ? 'Still to pay'
+                    : owed < 0
+                      ? 'Paid ahead'
+                      : bill
+                        ? `${monthName(bill.period)} is paid`
+                        : 'No bill yet'}
+                </small>
+                <p className="big num gap">
+                  <sup>KSh</sup>
+                  {num(owed ? Math.abs(owed) : bill ? bill.total : 0)}
+                </p>
+                {bill ? (
+                  <>
+                    {line('Rent', bill.rent, monthName(bill.period))}
+                    {line('Water', bill.water, `${units(bill.water_units ?? 0)} units`)}
+                    {line('Electricity', bill.power, `${units(bill.power_units ?? 0)} units`)}
+                    {line('Wi-Fi', bill.wifi)}
+                    {line('Service charge', bill.service)}
+                    {line('Other', bill.extra)}
+                    {paid > 0 && owed > 0 ? (
+                      <Row title="Paid so far" end={<span className="grn">−{num(paid)}</span>} />
+                    ) : null}
+                    {owed > Number(bill.total) ? (
+                      <Row title="From before" end={num(owed - Number(bill.total))} />
+                    ) : null}
+                  </>
+                ) : null}
+                {Number(t.next_amount) ? (
+                  <p className="note">
+                    On the next bill: {t.next_name}, {kes(t.next_amount)}
+                  </p>
+                ) : null}
+                <div className="btns noprint">
+                  <Go href={`/payments/new?t=${t.id}`} icon="plus">
+                    Add payment
+                  </Go>
+                  {owed > 0 ? <Remind ids={[t.id]} label="Remind" /> : null}
+                </div>
+                <div className="btns noprint">
+                  {bill?.period.startsWith(m) ? null : (
+                    <Form action={makeBills} kind="quiet" label={`Make the ${monthName(m).split(' ')[0]} bill`}>
+                      <input type="hidden" name="building" value={u.buildings.id} />
+                      <input type="hidden" name="period" value={m} />
+                      <input type="hidden" name="unit" value={u.id} />
+                    </Form>
+                  )}
+                  <Sheet label="One-off charge" title="Add to the next bill" icon="plus">
+                    <Form action={nextCharge} label="Save">
+                      <input type="hidden" name="id" value={t.id} />
+                      <Field
+                        label="What is it for?"
+                        name="next_name"
+                        placeholder="Broken window"
+                        defaultValue={t.next_name}
+                        required
+                      />
+                      <Money
+                        label="Amount"
+                        name="next_amount"
+                        defaultValue={Number(t.next_amount) || ''}
+                        required
+                        hint="Use a minus to take money off. 0 removes it."
+                      />
+                    </Form>
+                  </Sheet>
+                </div>
+              </section>
+            </>
+          ) : (
+            <section className="card empty-state">
+              <h2>Nobody lives here</h2>
+              <p>Rent is {kes(u.rent)} a month.</p>
+              <Sheet label="Add a tenant" title={`Who moves into ${u.label}?`} kind="y" icon="plus">
+                <Form action={addTenant} label="Add tenant">
+                  <input type="hidden" name="unit_id" value={u.id} />
+                  {fields()}
+                  <Field label="Moved in on" name="start_date" type="date" defaultValue={today()} required />
+                  {u.has_water || u.has_power ? (
+                    <div className="pair">
+                      {u.has_water ? (
+                        <Money
+                          label="Water meter now"
+                          name="water_start"
+                          defaultValue={last('water') ? Number(last('water')!.value) : ''}
+                        />
+                      ) : null}
+                      {u.has_power ? (
+                        <Money
+                          label="Electricity meter now"
+                          name="power_start"
+                          defaultValue={last('power') ? Number(last('power')!.value) : ''}
+                        />
+                      ) : null}
+                    </div>
+                  ) : null}
+                  <Money label="Owes from before" name="opening" placeholder="0" hint="Leave empty if nothing" />
+                  <Check name="invite" label="Invite them to their own login" defaultChecked />
+                </Form>
+              </Sheet>
+            </section>
+          )}
+          {move ? <Move m={move} money /> : null}
+        </div>
+        <div>
+          {meters({ water: null, power: null }, { water: u.has_water, power: u.has_power })}
+          {bills.length > 1 ? (
+            <>
+              {bills.some((b) => Number(b.water_units)) ? (
+                <section className="card">
+                  <h2>Water, units</h2>
+                  <Chart
+                    title="Water"
+                    c={{
+                      type: 'bars',
+                      as: 'n',
+                      labels: bills.slice(-6).map((b) => b.period.slice(0, 7)),
+                      series: [
+                        { name: 'Water', tone: 'blue', values: bills.slice(-6).map((b) => Number(b.water_units ?? 0)) },
+                      ],
+                    }}
+                  />
+                </section>
               ) : null}
-              {user.owns ? (
-                <Sheet label="Forget this person" title={`Forget ${x.name}?`}>
-                  <Form action={forgetTenant} label="Remove their details" kind="danger">
-                    <p className="soft">
-                      Use this when a former tenant asks for it. Their name, phone and email go for good. The sums stay
-                      in your books.
+              {bills.some((b) => Number(b.power_units)) ? (
+                <section className="card">
+                  <h2>Electricity, units</h2>
+                  <Chart
+                    title="Electricity"
+                    c={{
+                      type: 'bars',
+                      as: 'n',
+                      labels: bills.slice(-6).map((b) => b.period.slice(0, 7)),
+                      series: [
+                        {
+                          name: 'Electricity',
+                          tone: 'lamp',
+                          values: bills.slice(-6).map((b) => Number(b.power_units ?? 0)),
+                        },
+                      ],
+                    }}
+                  />
+                </section>
+              ) : null}
+            </>
+          ) : null}
+          {issues.map((i) => (
+            <Issue key={i.id} i={i} />
+          ))}
+        </div>
+        <div>
+          {t ? (
+            <>
+              <section className="card">
+                <h2>Contract and files</h2>
+                {t.files.map((f) => (
+                  <Row
+                    key={f.id}
+                    icon="file"
+                    title={
+                      <a href={`/file?p=${encodeURIComponent(f.path)}`} target="_blank">
+                        {f.name}
+                      </a>
+                    }
+                    sub={`${shortDay(f.created_at)}, ${f.shared ? 'the tenant sees it' : 'only you see it'}`}
+                    end={
+                      <Sheet label="Remove" title={`Remove ${f.name}?`} kind="linkbtn">
+                        <Form action={removeFile} label="Remove the file" kind="danger">
+                          <p>It is deleted for good.</p>
+                          <input type="hidden" name="id" value={f.id} />
+                        </Form>
+                      </Sheet>
+                    }
+                  />
+                ))}
+                {t.files.length ? null : <p className="none">Keep the contract here, or a copy of the ID.</p>}
+                <Sheet label="Add a file" title="Add a file" icon="plus">
+                  <AddFile action={addFile} id={t.id} />
+                </Sheet>
+              </section>
+              <section className="card">
+                <h2>Bills and payments</h2>
+                <Book x={t} />
+              </section>
+            </>
+          ) : null}
+          {past.length ? (
+            <section className="card">
+              <h2>Lived here before</h2>
+              {past.map((x) => (
+                <details key={x.id}>
+                  <summary>
+                    <span>
+                      <strong>{x.name}</strong>
+                      <small>
+                        {shortDay(x.start_date)} to {shortDay(x.end_date!)}
+                      </small>
+                    </span>
+                    <b>{owes(x) > 0 ? `${num(owes(x))} open` : 'Settled'}</b>
+                  </summary>
+                  <Book x={x} />
+                  <div className="btns">
+                    {owes(x) > 0 ? (
+                      <Go href={`/payments/new?t=${x.id}`} kind="quiet" icon="plus">
+                        Add payment
+                      </Go>
+                    ) : null}
+                    {user.owns && x.name !== 'Former tenant' ? (
+                      <Sheet label="Forget this person" title={`Forget ${x.name}?`}>
+                        <Form action={forgetTenant} label="Remove their details" kind="danger">
+                          <p>
+                            Use this when a former tenant asks for it. Their name, phone, email and files go for good.
+                            The sums stay in your books.
+                          </p>
+                          <input type="hidden" name="id" value={x.id} />
+                        </Form>
+                      </Sheet>
+                    ) : null}
+                  </div>
+                </details>
+              ))}
+            </section>
+          ) : null}
+          <section className="card noprint">
+            <h2>This home</h2>
+            <div className="btns">
+              <Sheet label="Edit home" title={`Home ${u.label}`} icon="edit">
+                <Form action={saveHome} label="Save">
+                  <input type="hidden" name="id" value={u.id} />
+                  <div className="pair">
+                    <Field label="Name" name="label" defaultValue={u.label} required maxLength={20} />
+                    <Choice label="Kind of home" name="size" defaultValue={u.size}>
+                      <Sizes />
+                    </Choice>
+                  </div>
+                  <div className="pair">
+                    <Money label="Usual rent" name="rent" defaultValue={u.rent} required hint="For the next tenant" />
+                    <Field
+                      label="Floor, 0 is the ground"
+                      name="floor"
+                      type="number"
+                      min={0}
+                      max={60}
+                      defaultValue={u.floor}
+                      required
+                    />
+                  </div>
+                  <Check name="has_water" label="Has a water meter" defaultChecked={u.has_water} />
+                  <Check name="has_power" label="Has an electricity meter" defaultChecked={u.has_power} />
+                </Form>
+              </Sheet>
+              <Go href={`/issues?new=1&u=${u.id}`} kind="quiet" icon="warn">
+                Report a repair
+              </Go>
+              {t && !t.end_date && !move ? (
+                <Sheet label="Moving out" title={`${t.name} moves out`} icon="out">
+                  <Form action={askMove} label="Plan it">
+                    <p>
+                      The home is checked first. Then you settle the deposit of {kes(t.deposit)}, and the home is free.
                     </p>
-                    <input type="hidden" name="id" value={x.id} />
+                    <input type="hidden" name="id" value={t.id} />
+                    <Field
+                      label="Last day"
+                      name="leave_on"
+                      type="date"
+                      defaultValue={today()}
+                      min={t.start_date}
+                      required
+                    />
+                    <Field
+                      label="Why?"
+                      name="why"
+                      placeholder="New job in Nakuru"
+                      maxLength={200}
+                      hint="You can leave it empty"
+                    />
+                  </Form>
+                </Sheet>
+              ) : null}
+              {!t ? (
+                <Sheet label="Remove home" title={`Remove ${u.label}?`}>
+                  <Form action={archiveHome} label="Remove" kind="danger">
+                    <p>It leaves your list. Its old bills stay in your reports.</p>
+                    <input type="hidden" name="id" value={u.id} />
                   </Form>
                 </Sheet>
               ) : null}
             </div>
-          ) : null}
-        </section>
-      ))}
-      {user.runs ? (
-        <section className="noprint">
-          <h2 className="gap">This home</h2>
-          <div className="row">
-            <Sheet label="Edit home" title={`Home ${u.label}`} icon="edit">
-              <Form action={saveHome} label="Save">
-                <input type="hidden" name="id" value={u.id} />
-                <Field label="Name" name="label" defaultValue={u.label} required maxLength={20} />
-                <Money label="Usual rent" name="rent" defaultValue={u.rent} required hint="For the next tenant" />
-                <Check name="has_water" label="Has a water meter" defaultChecked={u.has_water} />
-                <Check name="has_power" label="Has an electricity meter" defaultChecked={u.has_power} />
-              </Form>
-            </Sheet>
-            {!t ? (
-              <Sheet label="Remove home" title={`Remove ${u.label}?`}>
-                <Form action={archiveHome} label="Remove" kind="danger">
-                  <p className="soft">It leaves your list. Its old bills stay in your reports.</p>
-                  <input type="hidden" name="id" value={u.id} />
-                </Form>
-              </Sheet>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
+          </section>
+        </div>
+      </div>
     </>
   );
 }

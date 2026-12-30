@@ -4,7 +4,14 @@ import { esc, letter, mail } from './mail';
 import { env } from './env';
 import { day, kes, monthName, num, paperNo, shortDay, units } from './format';
 
-export const HOW = { mpesa: 'M-Pesa', airtel: 'Airtel Money', bank: 'Bank', cash: 'Cash', other: 'Other' } as const;
+export const HOW = {
+  mpesa: 'M-Pesa',
+  airtel: 'Airtel Money',
+  bank: 'Bank',
+  cash: 'Cash',
+  deposit: 'Deposit',
+  other: 'Other',
+} as const;
 type Common = {
   account: { name: string; phone: string; email: string };
   building: {
@@ -39,6 +46,7 @@ export type Bill = Common & {
     power_units: number | null;
     power_price: number | null;
     power: number;
+    wifi: number;
     extra_name: string;
     extra: number;
     total: number;
@@ -96,6 +104,7 @@ export function lines({ paper: b }: Bill): Line[] {
     ...plain(b.service_name, b.service),
     ...meter('Water', b.water_from, b.water_to, b.water_units, b.water_price, b.water),
     ...meter('Electricity', b.power_from, b.power_to, b.power_units, b.power_price, b.power),
+    ...plain('Wi-Fi', b.wifi),
     ...plain(b.extra_name || 'Other', b.extra),
   ];
 }
@@ -115,7 +124,7 @@ export function payWays(p: Bill): { name: string; lines: string[] }[] {
   return w;
 }
 export const title = (p: Paper) => (p.kind === 'bill' ? `Bill for ${monthName(p.paper.period)}` : 'Receipt');
-export const link = (token: string) => `${env.app}/p/${token}`;
+const link = (token: string) => `${env.app}/p/${token}`;
 /** The words for a phone message, for sharing by hand */
 export const message = (p: Paper, token: string) =>
   p.kind === 'bill'

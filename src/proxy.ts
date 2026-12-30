@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
-const OPEN = /^\/(sign-in|sign-up|forgot|confirm|p\/|offline)/;
+const OPEN = /^\/(welcome|sign-in|sign-up|forgot|confirm|p\/|offline|api\/cron$)/;
 
 /** Runs before every page: keeps the session fresh, sends strangers to sign in, and sets the content security policy. */
 export async function proxy(request: NextRequest) {
@@ -30,7 +30,7 @@ export async function proxy(request: NextRequest) {
     signedIn = false;
 
   const path = request.nextUrl.pathname;
-  if (!path.startsWith('/p/') && path !== '/offline') {
+  if (!path.startsWith('/p/') && path !== '/offline' && path !== '/api/cron') {
     const app = process.env.APP_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://' : 'http://');
     const db = createServerClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
       cookieOptions: { name: 'dirisha', httpOnly: true, secure: app.startsWith('https'), sameSite: 'lax', path: '/' },
@@ -48,7 +48,7 @@ export async function proxy(request: NextRequest) {
     if (!signedIn && !OPEN.test(path)) {
       if (path.startsWith('/api/')) return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 });
       const to = request.nextUrl.clone();
-      to.pathname = '/sign-in';
+      to.pathname = path === '/' ? '/welcome' : '/sign-in';
       to.search = path === '/' ? '' : `?next=${encodeURIComponent(path)}`;
       return NextResponse.redirect(to);
     }

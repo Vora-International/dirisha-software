@@ -19,7 +19,7 @@ export function Picker({
     <div className="picker noprint">
       {all.length > 1 ? (
         <Jump
-          label="Building"
+          label="Property"
           value={to(building, month)}
           options={all.map((b) => ({ value: to(b.id, month), label: b.name }))}
         />
@@ -30,10 +30,7 @@ export function Picker({
         <Link href={to(building, step(month, -1))} aria-label={monthName(step(month, -1))}>
           <Icon name="left" />
         </Link>
-        <span>
-          {monthName(month).slice(0, 3)}
-          <i>{monthName(month).slice(3, -5)}</i> {month.slice(0, 4)}
-        </span>
+        <span>{monthName(month)}</span>
         <Link href={to(building, step(month, 1))} aria-label={monthName(step(month, 1))}>
           <Icon name="right" />
         </Link>

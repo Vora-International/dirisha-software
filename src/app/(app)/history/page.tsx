@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
-import Link from '@/ui/link';
 import { check } from '@/lib/act';
 import { db } from '@/lib/db';
 import { moment } from '@/lib/format';
 import { manager } from '@/lib/session';
-import { Icon } from '@/ui/icon';
+import { Bar } from '@/ui/bar';
+import { Go, Row } from '@/ui/kit';
 export const metadata: Metadata = { title: 'History' };
 export default async function History({ searchParams }: PageProps<'/history'>) {
   const m = await manager(),
-    page = Math.min(Math.max(Number((await searchParams).page) || 1, 1), 500),
+    page = Math.min(Math.max(Math.floor(Number((await searchParams).page)) || 1, 1), 500),
     list = check(
       await (
         await db()
@@ -20,44 +20,31 @@ export default async function History({ searchParams }: PageProps<'/history'>) {
         .range((page - 1) * 50, page * 50),
     ) as { id: number; at: string; who: string; what: string; about: string }[];
   return (
-    <div className="narrowin">
-      <p className="back">
-        <Link href="/settings">
-          <Icon name="left" />
-          Settings
-        </Link>
-      </p>
-      <section className="head">
-        <h1>History</h1>
-        <p className="soft">Who changed what, and when. Nobody can edit this list.</p>
-      </section>
-      <ul className="list">
+    <>
+      <Bar title="History" sub="Who changed what, and when. Nobody can edit this list" back="/settings" />
+      <div className="card slim">
         {list.slice(0, 50).map((e) => (
-          <li key={e.id}>
-            <div>
-              <span>
-                <strong>{e.about}</strong>
-                <small>
-                  {e.what[0].toUpperCase() + e.what.slice(1)}, by {e.who}
-                </small>
-              </span>
-              <b className="when">{moment(e.at)}</b>
-            </div>
-          </li>
+          <Row
+            key={e.id}
+            title={e.about || 'Account'}
+            sub={`${e.what[0].toUpperCase() + e.what.slice(1)}, by ${e.who}`}
+            end={<small>{moment(e.at)}</small>}
+          />
         ))}
-      </ul>
-      <div className="row">
+        {list.length ? null : <p className="none">Nothing yet.</p>}
+      </div>
+      <div className="btns slim">
         {page > 1 ? (
-          <Link className="btn quiet" href={`/history?page=${page - 1}`}>
+          <Go kind="quiet" href={`/history?page=${page - 1}`}>
             Newer
-          </Link>
+          </Go>
         ) : null}
         {list.length > 50 ? (
-          <Link className="btn quiet" href={`/history?page=${page + 1}`}>
+          <Go kind="quiet" href={`/history?page=${page + 1}`}>
             Older
-          </Link>
+          </Go>
         ) : null}
       </div>
-    </div>
+    </>
   );
 }

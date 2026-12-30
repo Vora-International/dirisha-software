@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from '@/ui/link';
 import { redirect } from 'next/navigation';
-import { signIn } from '@/app/actions';
+import { signIn } from '@/actions/door';
 import { person } from '@/lib/session';
 import { Field, Form } from '@/ui/kit';
 export const metadata: Metadata = { title: 'Sign in' };
@@ -11,7 +11,8 @@ export default async function SignIn({ searchParams }: PageProps<'/sign-in'>) {
   return (
     <>
       <h1>Welcome back</h1>
-      <Form action={signIn} label="Sign in">
+      <p>Your homes are behind this door.</p>
+      <Form action={signIn} label="Sign in" kind="y">
         <input type="hidden" name="next" value={typeof next === 'string' ? next : ''} />
         <Field label="Email" name="email" type="email" autoComplete="username" required />
         <Field label="Password" name="password" type="password" autoComplete="current-password" required />

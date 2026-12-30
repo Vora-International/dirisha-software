@@ -2,11 +2,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { all, drop, keep, type Waiting } from '@/ui/queue';
 import { Icon } from '@/ui/icon';
+import { shrink } from '@/ui/kit';
+import { Meter as Dial } from '@/ui/meter';
+import { Plate } from '@/ui/plate';
+import type { Size } from '@/lib/types';
 import { units } from '@/lib/format';
 
 export type Meter = {
   unit: string;
   label: string;
+  size: Size;
   who: string;
   kind: 'water' | 'power';
   last: number | null;
@@ -18,17 +23,6 @@ export type Meter = {
 type Mark = { s: 'saved' | 'waiting' | 'wrong'; text?: string };
 const tidy = (v: string) => v.replace(/[^\d.,]/g, '').replace(',', '.');
 const right = (v?: string) => !!v && /^\d{1,8}(\.\d{1,2})?$/.test(v);
-
-/** Photos from a phone are huge. This makes them about 100 KB and drops the hidden details such as the location */
-async function shrink(f: File): Promise<Blob> {
-  const i = await createImageBitmap(f),
-    k = Math.min(1, 1280 / Math.max(i.width, i.height)),
-    c = document.createElement('canvas');
-  c.width = Math.round(i.width * k);
-  c.height = Math.round(i.height * k);
-  c.getContext('2d')!.drawImage(i, 0, 0, c.width, c.height);
-  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('photo'))), 'image/jpeg', 0.72));
-}
 
 export function Readings({
   meters,
@@ -53,6 +47,7 @@ export function Readings({
     Object.fromEntries(meters.map((m) => [m.unit + m.kind, m.photo])),
   );
   const [swap, setSwap] = useState<Record<string, { old_end: string; new_start: string } | undefined>>({});
+  const [focus, setFocus] = useState('');
   const [online, setOnline] = useState(true),
     [signIn, setSignIn] = useState(false),
     busy = useRef(false),
@@ -204,11 +199,17 @@ export function Readings({
   const homes = [...new Set(meters.map((m) => m.unit))].map((u) => meters.filter((m) => m.unit === u));
   return (
     <>
-      <section className="head">
-        <h1>
-          {done} of {meters.length} <em>read for {name.split(' ')[0]}</em>
-        </h1>
-        <progress max={meters.length} value={done} aria-label="Meters read" />
+      <section className="card">
+        <small>Meters read for {name}</small>
+        <p className="big num">
+          {done} of {meters.length}
+        </p>
+        <div className="pips" aria-hidden="true">
+          {homes.map((h) => {
+            const n = h.filter((m) => mark[m.unit + m.kind]?.s === 'saved').length;
+            return <i key={h[0].unit} className={n === h.length ? 'on' : n ? 'half' : ''} />;
+          })}
+        </div>
         <p className="net" role="status">
           {signIn ? (
             <>
@@ -217,7 +218,7 @@ export function Readings({
             </>
           ) : !online ? (
             <>
-              <i className="dot" />
+              <i className="dot2" />
               No internet. Go on reading, everything is kept on this phone{wait ? ` (${wait} waiting)` : ''}.
             </>
           ) : wait ? (
@@ -231,8 +232,10 @@ export function Readings({
         {homes.map((h) => (
           <section className="meter" key={h[0].unit}>
             <header>
-              <strong>{h[0].label}</strong>
-              <small>{h[0].who}</small>
+              <Plate label={h[0].label} size={h[0].size} />
+              <span>
+                <h2>{h[0].who}</h2>
+              </span>
             </header>
             {h.map((m) => {
               const k = m.unit + m.kind,
@@ -250,6 +253,7 @@ export function Readings({
                   : null;
               return (
                 <div className={'dial ' + (w?.s ?? '')} key={k}>
+                  {focus === k ? <Dial kind={m.kind} value={v || m.last || 0} /> : null}
                   <label htmlFor={k}>
                     {m.kind === 'water' ? 'Water' : 'Electricity'}
                     <small>{m.last != null ? `Last ${units(m.last)}` : 'First reading'}</small>
@@ -262,6 +266,7 @@ export function Readings({
                     maxLength={11}
                     value={v}
                     disabled={m.locked}
+                    onFocus={() => setFocus(k)}
                     onChange={(e) => {
                       const n = tidy(e.target.value);
                       setVal((x) => ({ ...x, [k]: n }));

@@ -4,7 +4,7 @@ import nodemailer, { type Transporter } from 'nodemailer';
 // Zoho keeps free and paid mailboxes on different servers, in two regions. The first one that accepts us is remembered
 const HOSTS = ['smtp.zoho.com', 'smtppro.zoho.com', 'smtp.zoho.eu', 'smtppro.zoho.eu'];
 let line_: Promise<Transporter> | null = null;
-export const FROM = () => process.env.SMTP_USER || 'dirisha@vorainternational.com';
+const FROM = () => process.env.SMTP_USER || 'dirisha@vorainternational.com';
 
 export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);

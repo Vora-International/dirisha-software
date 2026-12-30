@@ -6,7 +6,7 @@ import { createClient } from '@supabase/supabase-js';
 import { env } from './env';
 
 // The browser never talks to the database. Its session lives in cookies that scripts cannot read
-export const cookieOptions = () => ({
+const cookieOptions = () => ({
   name: 'dirisha',
   httpOnly: true,
   secure: env.app.startsWith('https'),
@@ -36,17 +36,18 @@ export const db = cache(async () => {
 export const stranger = () =>
   createClient(env.url, env.key, { auth: { persistSession: false, autoRefreshToken: false } });
 
-/** The server's own key. Used for two things only: making login links and slowing down guessing. */
-const server = () => createClient(env.url, env.secret, { auth: { persistSession: false, autoRefreshToken: false } });
+/** The server's own key. Used for three things only: login links, slowing down guessing, and sending notices and reminders. */
+export const asServer = () =>
+  createClient(env.url, env.secret, { auth: { persistSession: false, autoRefreshToken: false } });
 
 export async function allow(key: string, max: number, seconds: number) {
-  const { data, error } = await server().rpc('allow', { p_key: key, p_max: max, p_seconds: seconds });
+  const { data, error } = await asServer().rpc('allow', { p_key: key, p_max: max, p_seconds: seconds });
   if (error) throw new Error('The guard could not be asked: ' + error.message);
   return data === true;
 }
 
 export async function loginLink(type: 'signup' | 'recovery', email: string, password?: string) {
-  const auth = server().auth.admin;
+  const auth = asServer().auth.admin;
   const { data, error } =
     type === 'signup'
       ? await auth.generateLink({ type, email, password: password! })

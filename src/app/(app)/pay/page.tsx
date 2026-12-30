@@ -1,0 +1,46 @@
+import type { Metadata } from 'next';
+import { today } from '@/lib/format';
+import { tenant } from '@/lib/session';
+import { Bar } from '@/ui/bar';
+import { PayForm } from './pay';
+export const metadata: Metadata = { title: 'Pay' };
+export default async function Page() {
+  const { my } = await tenant(),
+    b = my.building;
+  return (
+    <>
+      <Bar title="Pay" sub={`Home ${my.label}, ${b.name}`} />
+      <div className="cols">
+        <section className="card">
+          <h2>1. Send the money</h2>
+          {b.pay_number ? (
+            <>
+              <p>Pay only to this number:</p>
+              <p className="big num gap">
+                {b.pay_number}
+                <small>
+                  {b.pay_kind === 'paybill'
+                    ? `Paybill. Account ${my.label}`
+                    : b.pay_kind === 'till'
+                      ? 'Buy Goods till'
+                      : 'Send money, M-Pesa'}
+                </small>
+              </p>
+            </>
+          ) : null}
+          {b.pay_bank ? <p className="note bank">{b.pay_bank}</p> : null}
+          {b.pay_number || b.pay_bank ? null : (
+            <p>
+              Ask {my.landlord.name} how to pay: {my.landlord.phone}.
+            </p>
+          )}
+          <p className="gap">Your money goes straight to {my.landlord.name}. Dirisha never holds it.</p>
+        </section>
+        <section className="card">
+          <h2>2. Send the proof</h2>
+          <PayForm owed={Math.max(0, my.owed)} rent={my.rent} today={today()} own={b.pay_number} />
+        </section>
+      </div>
+    </>
+  );
+}

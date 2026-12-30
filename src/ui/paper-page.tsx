@@ -1,12 +1,11 @@
-import Link from '@/ui/link';
 import { notFound } from 'next/navigation';
-import { cancelPaper } from '@/app/actions';
+import { cancelPaper } from '@/actions/money';
 import { check, id as uuid } from '@/lib/act';
 import { db } from '@/lib/db';
 import { kes, moment, wa } from '@/lib/format';
 import { message, openPaper } from '@/lib/papers';
-import { me } from '@/lib/session';
-import { Icon } from './icon';
+import { manager } from '@/lib/session';
+import { Bar } from './bar';
 import { Field, Form, Go, Print, Send, Sheet } from './kit';
 import { Paper } from './paper';
 /** The page a manager sees: the paper itself, and what can be done with it */
@@ -21,7 +20,7 @@ export async function PaperPage({
   fresh?: boolean;
   send?: boolean;
 }) {
-  const user = await me();
+  const user = await manager();
   if (!uuid.safeParse(id).success) notFound();
   const row = check(
     await (
@@ -46,17 +45,9 @@ export async function PaperPage({
     what = kind === 'bill' ? 'bill' : 'payment';
   return (
     <>
-      <p className="back noprint">
-        <Link href={`/home/${t.unit_id}`}>
-          <Icon name="left" />
-          Home {p.home}
-        </Link>
-      </p>
-      <h1 className="hide">
-        {kind === 'bill' ? 'Bill' : 'Receipt'} for home {p.home}
-      </h1>
+      <Bar title={kind === 'bill' ? `Bill, home ${p.home}` : `Receipt, home ${p.home}`} back={`/home/${t.unit_id}`} />
       {fresh ? (
-        <section className="card lamp-card noprint">
+        <section className="card lamp-card slim noprint">
           <i className="lamp" />
           <div>
             <h2>{Number(p.owed) <= 0 ? `Home ${p.home} is paid` : `Payment saved for home ${p.home}`}</h2>
@@ -65,7 +56,7 @@ export async function PaperPage({
         </section>
       ) : null}
       {user.runs && !row.void_at ? (
-        <div className="row acts noprint">
+        <div className="btns slim noprint">
           {t.email ? (
             <Send
               kind={kind}
@@ -105,7 +96,7 @@ export async function PaperPage({
       ) : null}
       <Paper p={p} />
       {user.runs && !row.void_at ? (
-        <div className="row noprint">
+        <div className="btns slim noprint">
           <Sheet label={`Cancel this ${what}`} title={`Cancel this ${what}?`}>
             <Form action={cancelPaper} label={`Cancel the ${what}`} kind="danger">
               <p className="soft">

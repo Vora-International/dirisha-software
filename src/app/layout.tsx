@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import './app.css';
 import { Worker } from '@/ui/worker';
 
@@ -16,13 +16,17 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#ffffff',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f1f2ee' },
+    { media: '(prefers-color-scheme: dark)', color: '#0e1114' },
+  ],
 };
 
 export default async function Root({ children }: { children: React.ReactNode }) {
   await headers(); // every page is made fresh, so that the security policy's one-time code is always right
+  const theme = (await cookies()).get('theme')?.value;
   return (
-    <html lang="en">
+    <html lang="en" className={theme === 'dark' || theme === 'light' ? theme : 'auto'}>
       <body>
         {children}
         <Worker />

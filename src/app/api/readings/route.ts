@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { check, Said } from '@/lib/act';
 import { db } from '@/lib/db';
+import { kindOf } from '@/lib/files';
+import { deliverSoon } from '@/lib/notify';
 import { person } from '@/lib/session';
 
 const amount = z
@@ -20,13 +22,6 @@ const Body = z.object({
   period: z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/),
   rows: z.array(Row).min(1).max(40),
 });
-const kindOf = (b: Buffer) =>
-  b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
-    ? 'jpeg'
-    : b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP'
-      ? 'webp'
-      : null;
-
 /** Takes readings from the phone, some of them made hours ago without internet. Answers for each one. */
 export async function POST(q: Request) {
   const no = (error: string, status: number) => Response.json({ error }, { status });
@@ -48,9 +43,9 @@ export async function POST(q: Request) {
         if (!(p instanceof File) || p.size > 2e6) return r;
         const bytes = Buffer.from(await p.arrayBuffer()),
           kind = kindOf(bytes);
-        if (!kind) return r; // looks inside the file, not at its name
-        const path = `${g.data!.account_id}/${b.data.period}/${randomUUID()}.${kind === 'jpeg' ? 'jpg' : 'webp'}`;
-        const up = await s.storage.from('meters').upload(path, bytes, { contentType: 'image/' + kind });
+        if (!kind || kind.ext === 'pdf' || kind.ext === 'png') return r;
+        const path = `${g.data!.account_id}/${b.data.period}/${randomUUID()}.${kind.ext}`;
+        const up = await s.storage.from('meters').upload(path, bytes, { contentType: kind.type });
         if (up.error) {
           console.error('photo', up.error.message);
           return r;
@@ -58,11 +53,11 @@ export async function POST(q: Request) {
         return { ...r, photo: path };
       }),
     );
-    return Response.json({
-      rows: check(
-        await s.rpc('save_readings', { p_building: b.data.building, p_period: b.data.period + '-01', p_rows: rows }),
-      ),
-    });
+    const answers = check(
+      await s.rpc('save_readings', { p_building: b.data.building, p_period: b.data.period + '-01', p_rows: rows }),
+    );
+    deliverSoon();
+    return Response.json({ rows: answers });
   } catch (e) {
     if (e instanceof Said) return no(e.message, 400);
     if (e instanceof SyntaxError) return no('Please check the numbers.', 400);

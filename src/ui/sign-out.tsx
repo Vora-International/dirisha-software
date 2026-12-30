@@ -19,7 +19,7 @@ export function SignOut() {
           f.submit();
       }}
     >
-      <button className="linkbtn">Sign out</button>
+      <button className="btn quiet">Sign out</button>
     </form>
   );
 }

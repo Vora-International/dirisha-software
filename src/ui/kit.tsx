@@ -13,7 +13,7 @@ import {
 import Link from '@/ui/link';
 import { unstable_rethrow } from 'next/navigation';
 import type { State } from '@/lib/act';
-import { sendPapers } from '@/app/actions';
+import { sendPapers } from '@/actions/money';
 import { Icon } from './icon';
 
 type Action = (s: State, f: FormData) => Promise<State>;
@@ -31,7 +31,7 @@ export function Form({
   action: Action;
   children?: ReactNode;
   label: string;
-  kind?: '' | 'quiet' | 'danger' | 'mini';
+  kind?: '' | 'y' | 'quiet' | 'danger' | 'mini' | 's';
   done?: (s: State) => ReactNode;
   className?: string;
 }) {
@@ -90,6 +90,7 @@ export function Sheet({
   kind = 'quiet',
   icon,
   open: first = false,
+  face,
 }: {
   label: string;
   title: string;
@@ -97,6 +98,8 @@ export function Sheet({
   kind?: string;
   icon?: string;
   open?: boolean;
+  /** What to press, when it is more than a word: a row in a list */
+  face?: ReactNode;
 }) {
   const box = useRef<HTMLDialogElement>(null),
     [open, setOpen] = useState(first),
@@ -110,11 +113,15 @@ export function Sheet({
     <>
       <button
         type="button"
-        className={kind === 'row' ? 'rowbtn' : kind === 'linkbtn' ? 'linkbtn' : 'btn ' + kind}
+        className={face ? 'row' : kind === 'linkbtn' ? 'linkbtn' : 'btn ' + kind}
         onClick={() => setOpen(true)}
       >
-        {icon ? <Icon name={icon} /> : null}
-        <span>{label}</span>
+        {face ?? (
+          <>
+            {icon ? <Icon name={icon} /> : null}
+            <span>{label}</span>
+          </>
+        )}
       </button>
       <dialog
         ref={box}
@@ -129,7 +136,7 @@ export function Sheet({
           <div className="sheet-in">
             <header>
               <h2 id={id}>{title}</h2>
-              <button type="button" className="x" aria-label="Close" onClick={() => setOpen(false)}>
+              <button type="button" className="rb x" aria-label="Close" onClick={() => setOpen(false)}>
                 <Icon name="close" />
               </button>
             </header>
@@ -315,3 +322,105 @@ export const Go = ({
       <span>{children}</span>
     </Link>
   );
+
+/** Photos from a phone are huge. This makes them about 100 to 200 KB and drops the hidden details such as the location */
+export async function shrink(f: File): Promise<Blob> {
+  const i = await createImageBitmap(f),
+    k = Math.min(1, 1400 / Math.max(i.width, i.height)),
+    c = document.createElement('canvas');
+  c.width = Math.round(i.width * k);
+  c.height = Math.round(i.height * k);
+  c.getContext('2d')!.drawImage(i, 0, 0, c.width, c.height);
+  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('photo'))), 'image/jpeg', 0.74));
+}
+/** A photo or a file. Photos are made small on the phone before they travel */
+export function FilePick({
+  name,
+  label,
+  pdf,
+  hint,
+  onName,
+}: {
+  name: string;
+  label: string;
+  pdf?: boolean;
+  hint?: string;
+  onName?: (n: string) => void;
+}) {
+  const [said, setSaid] = useState('');
+  return (
+    <label className="file">
+      <Icon name={said && !said.startsWith('This') ? 'tick' : pdf ? 'plus' : 'camera'} />
+      <span>
+        {label}
+        <small role="status">{said || hint}</small>
+      </span>
+      <input
+        type="file"
+        name={name}
+        accept={pdf ? 'image/*,application/pdf' : 'image/*'}
+        onChange={async (e) => {
+          const box = e.currentTarget,
+            f = box.files?.[0];
+          if (!f) return setSaid('');
+          try {
+            if (f.type !== 'application/pdf') {
+              const small = await shrink(f),
+                t = new DataTransfer();
+              t.items.add(new File([small], 'photo.jpg', { type: 'image/jpeg' }));
+              box.files = t.files;
+            } else if (f.size > 4e6) throw new Error('big');
+            setSaid(f.name);
+            onName?.(f.name.replace(/\.[a-z0-9]+$/i, ''));
+          } catch {
+            box.value = '';
+            setSaid('This file does not work. Choose a photo, or a PDF up to 4 MB.');
+          }
+        }}
+      />
+    </label>
+  );
+}
+/** A line in a list: goes somewhere, or only says something */
+export function Row({
+  href,
+  icon,
+  plate,
+  title,
+  sub,
+  end,
+  gone,
+}: {
+  href?: string;
+  icon?: string;
+  plate?: ReactNode;
+  title: ReactNode;
+  sub?: ReactNode;
+  end?: ReactNode;
+  gone?: boolean;
+}) {
+  const inside = (
+    <>
+      {plate ??
+        (icon ? (
+          <i className="pic">
+            <Icon name={icon} />
+          </i>
+        ) : null)}
+      <span>
+        <strong>{title}</strong>
+        {sub ? <small>{sub}</small> : null}
+      </span>
+      {end != null ? <b className="num">{end}</b> : null}
+      {href ? <Icon name="right" /> : null}
+    </>
+  );
+  const c = 'row' + (gone ? ' gone' : '');
+  return href ? (
+    <Link className={c} href={href}>
+      {inside}
+    </Link>
+  ) : (
+    <div className={c}>{inside}</div>
+  );
+}

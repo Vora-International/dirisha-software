@@ -1,6 +1,6 @@
 // Works without internet: the readings page opens with what it last showed, everything else says there is no connection.
 // Pages are kept only for /readings, and signing out clears them.
-const V = 'dirisha-1';
+const V = 'dirisha-2';
 addEventListener('install', (e) => {
   skipWaiting();
   e.waitUntil(caches.open(V).then((c) => c.add(new Request('/offline', { cache: 'reload' }))));
@@ -47,5 +47,34 @@ addEventListener('fetch', (e) => {
           (u.pathname === '/readings' && (await caches.match(r, { ignoreSearch: true }))) ||
           caches.match('/offline'),
       ),
+  );
+});
+
+// A notice arrives, also when Dirisha is closed. It carries only a title, a line and a place inside this app
+addEventListener('push', (e) => {
+  let n = {};
+  try {
+    n = e.data.json();
+  } catch {}
+  e.waitUntil(
+    registration.showNotification(String(n.title || 'Dirisha'), {
+      body: String(n.body || ''),
+      tag: String(n.tag || 'dirisha'),
+      icon: '/icon-512.png',
+      badge: '/icon-512.png',
+      data: { href: typeof n.href === 'string' && /^\/(?!\/)/.test(n.href) ? n.href : '/' },
+    }),
+  );
+});
+addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const to = new URL(e.notification.data.href, location.origin).href;
+  e.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (all) => {
+      const w = all[0];
+      if (!w) return clients.openWindow(to);
+      await w.focus();
+      return w.navigate(to).catch(() => clients.openWindow(to));
+    }),
   );
 });

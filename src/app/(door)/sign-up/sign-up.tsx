@@ -1,13 +1,15 @@
 'use client';
-import { signUp } from '@/app/actions';
+import { signUp } from '@/actions/door';
 import { Check, Field, Form } from '@/ui/kit';
 const site = 'https://dirisha.vorainternational.com';
 export const SignUp = ({ email }: { email: string }) => (
   <>
     <h1>Create your account</h1>
+    <p>For landlords, caretakers and tenants. Use the email address your landlord has.</p>
     <Form
       action={signUp}
       label="Create account"
+      kind="y"
       done={(s) => (
         <div className="sent">
           <i className="lamp" />

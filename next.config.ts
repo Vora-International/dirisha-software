@@ -5,7 +5,7 @@ const config: NextConfig = {
   reactStrictMode: true,
   outputFileTracingIncludes: { '/**': ['./assets/*'] },
   // A tab opened again within half a minute is shown at once. Anything saved clears this
-  experimental: { serverActions: { bodySizeLimit: '1mb' }, staleTimes: { dynamic: 0, static: 30 } },
+  experimental: { serverActions: { bodySizeLimit: '4.4mb' }, staleTimes: { dynamic: 0, static: 30 } },
   async headers() {
     return [
       {
