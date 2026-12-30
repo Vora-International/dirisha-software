@@ -53,8 +53,10 @@ create table public.buildings (
   account_id uuid not null references public.accounts on delete cascade,
   name text not null check (char_length(btrim(name)) between 2 and 80),
   place text not null default '' check (char_length(place) <= 120),
+  kind text not null default 'apartments' check (kind in ('apartments', 'flats', 'bungalows', 'mansions', 'house')),
   water_price numeric(10, 2) not null default 0 check (water_price >= 0),
   power_price numeric(10, 2) not null default 0 check (power_price >= 0),
+  wifi_price numeric(12, 2) not null default 0 check (wifi_price >= 0),
   service_name text not null default 'Service charge' check (char_length(btrim(service_name)) between 2 and 40),
   service_fee numeric(12, 2) not null default 0 check (service_fee >= 0),
   due_day integer not null default 5 check (due_day between 1 and 28),
@@ -62,6 +64,10 @@ create table public.buildings (
   pay_number text not null default '' check (pay_number ~ '^[0-9+ ]{0,20}$'),
   pay_bank text not null default '' check (char_length(pay_bank) <= 200),
   bill_note text not null default '' check (char_length(bill_note) <= 240),
+  read_day integer not null default 28 check (read_day between 1 and 28),
+  remind boolean not null default true,
+  remind_before integer not null default 3 check (remind_before between 1 and 10),
+  remind_every integer not null default 3 check (remind_every between 1 and 14),
   archived_at timestamptz,
   created_at timestamptz not null default now(),
   unique (account_id, id)
@@ -72,6 +78,8 @@ create table public.units (
   account_id uuid not null references public.accounts on delete cascade,
   building_id uuid not null,
   label text not null check (char_length(btrim(label)) between 1 and 20),
+  size text not null default '1br' check (size in ('single', 'studio', '1br', '2br', '3br', '4br', '5br', 'shop')),
+  floor integer not null default 0 check (floor between 0 and 60),
   rent numeric(12, 2) not null check (rent >= 0),
   has_water boolean not null default true,
   has_power boolean not null default true,
@@ -94,6 +102,14 @@ create table public.tenancies (
   rent numeric(12, 2) not null check (rent >= 0),
   deposit numeric(12, 2) not null default 0 check (deposit >= 0),
   opening numeric(12, 2) not null default 0,
+  -- Set when they leave: damage they pay for, and money given back to them that was theirs
+  damages numeric(12, 2) not null default 0 check (damages >= 0),
+  refunded numeric(12, 2) not null default 0 check (refunded >= 0),
+  wifi boolean not null default false,
+  -- The tenant's own login, and what they allow a caretaker to see
+  user_id uuid references auth.users on delete set null,
+  show_phone boolean not null default true,
+  kin text not null default '' check (char_length(kin) <= 120),
   water_start numeric(12, 2) check (water_start >= 0),
   power_start numeric(12, 2) check (power_start >= 0),
   next_name text not null default '' check (char_length(next_name) <= 60),
@@ -106,6 +122,7 @@ create table public.tenancies (
 );
 create unique index one_tenant_now on public.tenancies (unit_id) where end_date is null;
 create index on public.tenancies (account_id, unit_id);
+create index on public.tenancies (user_id) where user_id is not null;
 
 create table public.readings (
   id uuid primary key default gen_random_uuid(),
@@ -145,9 +162,10 @@ create table public.bills (
   water numeric(12, 2) not null default 0,
   power_from numeric(12, 2), power_to numeric(12, 2), power_units numeric(12, 2), power_price numeric(10, 2),
   power numeric(12, 2) not null default 0,
+  wifi numeric(12, 2) not null default 0,
   extra_name text not null default '',
   extra numeric(12, 2) not null default 0,
-  total numeric(12, 2) not null generated always as (rent + service + water + power + extra) stored,
+  total numeric(12, 2) not null generated always as (rent + service + water + power + wifi + extra) stored,
   brought numeric(12, 2) not null default 0,
   token uuid not null unique default gen_random_uuid(),
   sent_at timestamptz,
@@ -171,7 +189,7 @@ create table public.payments (
   number integer not null,
   amount numeric(12, 2) not null check (amount > 0 and amount <= 100000000),
   paid_on date not null,
-  method text not null check (method in ('mpesa', 'airtel', 'bank', 'cash', 'other')),
+  method text not null check (method in ('mpesa', 'airtel', 'bank', 'cash', 'deposit', 'other')),
   reference text not null default '' check (reference = upper(reference) and char_length(reference) <= 40),
   note text not null default '' check (char_length(note) <= 200),
   balance_after numeric(12, 2) not null,
@@ -228,7 +246,7 @@ do $$ declare t text; begin
     execute format('revoke all on public.%I from public, anon, authenticated', t);
     execute format('grant select on public.%I to authenticated', t);
     execute format('create policy "members see" on public.%I for select to authenticated using (%s in (select private.accounts_for(%L)))',
-      t, case t when 'accounts' then 'id' else 'account_id' end, case t when 'invites' then 'own' when 'events' then 'run' else 'see' end);
+      t, case t when 'accounts' then 'id' else 'account_id' end, case t when 'invites' then 'own' when 'events' then 'run' when 'units' then 'run' when 'tenancies' then 'run' when 'bills' then 'run' when 'payments' then 'run' else 'see' end);
   end loop;
   foreach t in array array['buildings','units','tenancies'] loop
     execute format('create policy "managers add" on public.%I for insert to authenticated with check (account_id in (select private.accounts_for(''run'')))', t);
@@ -251,14 +269,14 @@ create policy "owners invite" on public.invites for insert to authenticated with
 create policy "owners take back" on public.invites for delete to authenticated using (account_id in (select private.accounts_for('own')));
 grant insert (account_id, email, role), delete on public.invites to authenticated;
 
-grant insert (account_id, name, place, water_price, power_price, service_name, service_fee, due_day, pay_kind, pay_number, pay_bank, bill_note),
-      update (name, place, water_price, power_price, service_name, service_fee, due_day, pay_kind, pay_number, pay_bank, bill_note, archived_at)
+grant insert (account_id, name, place, kind, water_price, power_price, wifi_price, service_name, service_fee, due_day, pay_kind, pay_number, pay_bank, bill_note),
+      update (name, place, kind, water_price, power_price, wifi_price, service_name, service_fee, due_day, pay_kind, pay_number, pay_bank, bill_note, read_day, remind, remind_before, remind_every, archived_at)
   on public.buildings to authenticated;
-grant insert (account_id, building_id, label, rent, has_water, has_power, sort),
-      update (label, rent, has_water, has_power, sort, archived_at)
+grant insert (account_id, building_id, label, size, floor, rent, has_water, has_power, sort),
+      update (label, size, floor, rent, has_water, has_power, sort, archived_at)
   on public.units to authenticated;
-grant insert (account_id, unit_id, name, phone, email, rent, deposit, opening, water_start, power_start, start_date),
-      update (name, phone, email, rent, deposit, next_name, next_amount, end_date)
+grant insert (account_id, unit_id, name, phone, email, rent, deposit, opening, water_start, power_start, wifi, kin, start_date),
+      update (name, phone, email, rent, deposit, wifi, kin, next_name, next_amount, end_date)
   on public.tenancies to authenticated;
 
 -- ───────────────────────────── guards ─────────────────────────────
@@ -295,9 +313,10 @@ begin
   if tg_op = 'UPDATE' and old.end_date is not null and new.end_date is null then
     raise exception 'A tenancy that has ended stays ended. Add the tenant again instead.';
   end if;
+  if tg_op = 'UPDATE' and new.email <> old.email then new.user_id := null; end if;   -- a new address is a new login
   return new;
 end $$;
-create trigger tenancy_guard before insert or update of end_date on public.tenancies for each row execute function private.tenancy_guard();
+create trigger tenancy_guard before insert or update of end_date, email on public.tenancies for each row execute function private.tenancy_guard();
 
 create function private.archive_guard() returns trigger language plpgsql security definer set search_path = '' as $$
 begin
@@ -338,7 +357,7 @@ begin
          when tg_table_name in ('bills', 'payments') and tg_op = 'UPDATE' and changed like '%sent at%' then 'sent by email'
          else case tg_table_name when 'units' then 'home' when 'tenancies' then 'tenant' when 'readings' then (r ->> 'kind') || ' reading' when 'members' then 'team member' else rtrim(tg_table_name, 's') end
            || case tg_op when 'INSERT' then ' added' when 'DELETE' then ' removed' else ' changed: ' || changed end end,
-    subject);
+    coalesce(subject, ''));
   return null;
 end $$;
 do $$ declare t text; begin
@@ -430,13 +449,14 @@ begin
     end;
     out_ := out_ || jsonb_build_object('unit_id', x ->> 'unit_id', 'kind', k, 'ok', err is null, 'error', err);
   end loop;
+  perform private.all_read(p_building, p_period);
   return out_;
 end $$;
 
 -- ───────────────────────────── bills ─────────────────────────────
 
 create function private.balance(p_tenancy uuid) returns numeric language sql stable security definer set search_path = '' as $$
-  select t.opening + coalesce((select sum(total) from public.bills where tenancy_id = t.id and void_at is null), 0)
+  select t.opening + t.damages + t.refunded + coalesce((select sum(total) from public.bills where tenancy_id = t.id and void_at is null), 0)
                    - coalesce((select sum(amount) from public.payments where tenancy_id = t.id and void_at is null), 0)
   from public.tenancies t where t.id = p_tenancy
 $$;
@@ -479,12 +499,13 @@ begin
     else
       update public.accounts set next_bill = next_bill + 1 where id = b.account_id returning next_bill - 1 into n;
       insert into public.bills (account_id, building_id, unit_id, tenancy_id, number, period, issued_on, due_on, tenant_name, rent, service_name, service,
-          water_from, water_to, water_units, water_price, water, power_from, power_to, power_units, power_price, power, extra_name, extra, brought)
+          water_from, water_to, water_units, water_price, water, power_from, power_to, power_units, power_price, power, wifi, extra_name, extra, brought)
         values (b.account_id, b.id, u.id, t.id, n, p_period, today, greatest(p_period + b.due_day - 1, today), t.name, t.rent, b.service_name, b.service_fee,
           case when u.has_water then w.v_from end, case when u.has_water then w.v_to end, case when u.has_water then w.v_units end, case when u.has_water and w.v_found then b.water_price end,
           case when u.has_water then round(coalesce(w.v_units, 0) * b.water_price, 2) else 0 end,
           case when u.has_power then e.v_from end, case when u.has_power then e.v_to end, case when u.has_power then e.v_units end, case when u.has_power and e.v_found then b.power_price end,
           case when u.has_power then round(coalesce(e.v_units, 0) * b.power_price, 2) else 0 end,
+          case when t.wifi then b.wifi_price else 0 end,
           case when t.next_amount <> 0 then t.next_name else '' end, t.next_amount, private.balance(t.id));
       if t.next_amount <> 0 then update public.tenancies set next_name = '', next_amount = 0 where id = t.id; end if;
       res := 'made';
@@ -549,57 +570,6 @@ begin
   else update public.payments set sent_at = now(), sent_to = left(p_to, 160) where id = p_id; end if;
 end $$;
 
--- Kenya's Data Protection Act: when a former tenant asks, their details go and the sums stay
-create function public.forget_tenant(p_tenancy uuid) returns void
-language plpgsql security definer set search_path = '' as $$
-declare t public.tenancies;
-begin
-  select * into t from public.tenancies where id = p_tenancy;
-  perform private.must(t.account_id, 'own');
-  if t.end_date is null or t.end_date > private.today() then raise exception 'This tenant still lives here. End the tenancy first.'; end if;
-  update public.tenancies set name = 'Former tenant', phone = '', email = '' where id = t.id;
-  update public.bills set tenant_name = 'Former tenant', sent_to = null, token = gen_random_uuid() where tenancy_id = t.id;
-  update public.payments set note = '', sent_to = null, token = gen_random_uuid() where tenancy_id = t.id;
-end $$;
-
--- ───────────────────────────── views of the month ─────────────────────────────
-
-create function public.month_view(p_building uuid, p_period date)
-returns table (unit_id uuid, label text, unit_rent numeric, tenancy_id uuid, tenant text, phone text, email text, bill_id uuid, bill_number integer, total numeric, sent_at timestamptz, owed numeric, state text)
-language sql stable security invoker set search_path = '' as $$
-  select u.id, u.label, u.rent, t.id, t.name, t.phone, t.email, b.id, b.number, b.total, b.sent_at, o.owed,
-    case when t.id is null then 'empty' when b.id is null then 'open' when o.owed <= 0 then 'paid' when o.owed < b.total then 'part' else 'due' end
-  from public.units u
-  left join lateral (select * from public.tenancies x where x.unit_id = u.id and x.start_date < p_period + interval '1 month' and (x.end_date is null or x.end_date > p_period) order by x.start_date desc limit 1) t on true
-  left join public.bills b on b.tenancy_id = t.id and b.period = p_period and b.void_at is null
-  left join lateral (select t.opening + coalesce((select sum(y.total) from public.bills y where y.tenancy_id = t.id and y.void_at is null and y.period <= p_period), 0)
-    - coalesce((select sum(z.amount) from public.payments z where z.tenancy_id = t.id and z.void_at is null), 0) as owed) o on true
-  where u.building_id = p_building and u.archived_at is null
-  order by u.sort, u.label
-$$;
-
-create function public.balances(p_account uuid)
-returns table (tenancy_id uuid, unit_id uuid, building_id uuid, building text, label text, tenant text, phone text, email text, ended date, balance numeric)
-language sql stable security invoker set search_path = '' as $$
-  select t.id, u.id, g.id, g.name, u.label, t.name, t.phone, t.email, t.end_date,
-    t.opening + coalesce((select sum(total) from public.bills b where b.tenancy_id = t.id and b.void_at is null), 0)
-              - coalesce((select sum(amount) from public.payments p where p.tenancy_id = t.id and p.void_at is null), 0)
-  from public.tenancies t join public.units u on u.id = t.unit_id join public.buildings g on g.id = u.building_id
-  where t.account_id = p_account order by g.name, u.sort, u.label, t.start_date desc
-$$;
-
-create function public.month_totals(p_account uuid, p_building uuid, p_from date, p_to date)
-returns table (period date, rent numeric, service numeric, water numeric, power numeric, extra numeric, billed numeric, received numeric)
-language sql stable security invoker set search_path = '' as $$
-  select m::date, coalesce(b.rent, 0), coalesce(b.service, 0), coalesce(b.water, 0), coalesce(b.power, 0), coalesce(b.extra, 0), coalesce(b.total, 0), coalesce(p.amount, 0)
-  from generate_series(p_from::timestamp, p_to::timestamp, interval '1 month') m
-  left join lateral (select sum(x.rent) rent, sum(x.service) service, sum(x.water) water, sum(x.power) power, sum(x.extra) extra, sum(x.total) total
-    from public.bills x where x.account_id = p_account and (p_building is null or x.building_id = p_building) and x.period = m::date and x.void_at is null) b on true
-  left join lateral (select sum(y.amount) amount from public.payments y join public.tenancies t on t.id = y.tenancy_id join public.units u on u.id = t.unit_id
-    where y.account_id = p_account and (p_building is null or u.building_id = p_building) and y.void_at is null and y.paid_on >= m::date and y.paid_on < (m + interval '1 month')::date) p on true
-  order by 1 desc
-$$;
-
 -- What a tenant sees when they open the link in their message. The token is the key: 122 random bits, one per paper
 create function public.open_paper(p_token uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -632,8 +602,7 @@ end $$;
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function public.create_account(text, text, text), public.my_invites(), public.accept_invite(uuid, text), public.close_account(uuid, text),
   public.save_readings(uuid, date, jsonb), public.make_bills(uuid, date, uuid[]), public.cancel_bill(uuid, text),
-  public.add_payment(uuid, numeric, date, text, text, text, uuid), public.cancel_payment(uuid, text), public.mark_sent(text, uuid, text), public.forget_tenant(uuid),
-  public.month_view(uuid, date), public.balances(uuid), public.month_totals(uuid, uuid, date, date) to authenticated;
+  public.add_payment(uuid, numeric, date, text, text, text, uuid), public.cancel_payment(uuid, text), public.mark_sent(text, uuid, text) to authenticated;
 grant execute on function public.open_paper(uuid) to anon, authenticated;
 grant execute on function public.allow(text, integer, integer) to service_role;
 
