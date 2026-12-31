@@ -1,5 +1,5 @@
 /* ── what is open for one home ── red: late, yellow: a part came in, green: all of it, dark: not due yet */
-.due {
+.sumcard {
   display: flex;
   flex-direction: column;
   min-height: 208px;
@@ -9,22 +9,22 @@
   background: #c8341d;
   color: #fff;
 }
-.due.part {
+.sumcard.part {
   background: #ffc02e;
   color: #16191d;
 }
-.due.ok {
+.sumcard.ok {
   background: #14704b;
 }
-.due.soon {
+.sumcard.soon {
   background: #1f2937;
 }
-.due p {
+.sumcard p {
   color: inherit;
   font-size: 17px;
   font-weight: 500;
 }
-.due .sum {
+.sumcard .sum {
   margin-top: 6px;
   font-size: clamp(40px, 15.4vw, 58px);
   line-height: 1.08;
@@ -32,12 +32,12 @@
   letter-spacing: -0.03em;
   white-space: nowrap;
 }
-.due .sum small {
+.sumcard .sum small {
   color: inherit;
   font-size: 0.36em;
   letter-spacing: 0;
 }
-.due .foot {
+.sumcard .foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -46,7 +46,7 @@
   margin-top: auto;
   padding-top: 18px;
 }
-.due .pill {
+.sumcard .pill {
   padding: 7px 14px;
   border-radius: 18px;
   background: #fff;
@@ -55,16 +55,16 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.due.part .pill {
+.sumcard.part .pill {
   color: #6b4700;
 }
-.due.ok .pill {
+.sumcard.ok .pill {
   color: #14704b;
 }
-.due.soon .pill {
+.sumcard.soon .pill {
   color: #16191d;
 }
-.due .btn {
+.sumcard .btn {
   width: auto;
   min-height: 52px;
   padding: 0 24px;
@@ -74,7 +74,7 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.due.part .btn {
+.sumcard.part .btn {
   background: #16191d;
   color: #fff;
 }
@@ -93,16 +93,16 @@
   font-size: 21px;
   font-weight: 600;
 }
-.due .letter p {
+.sumcard .letter p {
   margin-top: 5px;
   color: #ffe3dc;
   font-size: 16px;
   font-weight: 400;
 }
-.due .letter .btn {
+.sumcard .letter .btn {
   flex: 1;
 }
-.due .letter .thin {
+.sumcard .letter .thin {
   background: #ffffff2e;
   color: #fff;
 }

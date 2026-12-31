@@ -21,7 +21,7 @@ export const Due = ({
   warn?: ReactNode;
   children?: ReactNode;
 }) => (
-  <section className={'due ' + tone}>
+  <section className={'sumcard ' + tone}>
     <p>{top}</p>
     <p className="sum num">
       {amount ? (
