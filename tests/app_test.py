@@ -59,6 +59,7 @@ with app() as B:
     # ───────────── tenants, all on one page ─────────────
     peter.fits('add tenants')
     people = dict(A1='Grace Wanjiku', A2='Brian Otieno', A3='Halima Noor', A4='James Kariuki', B1='=1+1 <b>Faith</b>', B2='Mercy Achieng', B3='Daniel Kiprop')
+    g.evaluate("document.querySelectorAll('.bulk details').forEach(d => d.open = true)")
     for i, (home, name) in enumerate(people.items()):
         u = H[home]
         peter.fill(**{f'name:{u}': name, f'phone:{u}': f'07120000{i:02}', f'water_start:{u}': str(470 + i), f'power_start:{u}': str(1894 + i), f'deposit:{u}': str(units[home]['rent'])})

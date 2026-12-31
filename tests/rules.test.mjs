@@ -808,6 +808,138 @@ test('guessing is slowed down, and only the server can ask', async () => {
   assert.deepEqual(r, [true, true, true, false]);
   await bad(peter.rpc('allow', { p_key: 'k', p_max: 3, p_seconds: 60 }), /permission denied/);
 });
+test('M-Pesa money: only our server brings it in, only the owner connects, nobody reads the secret part', async () => {
+  const s = createClient(URL_, service, { auth: { persistSession: false } }),
+    arrive = (token, code, more = {}) =>
+      s.rpc('money_in', {
+        p_token: token,
+        p_number: '654321',
+        p_code: code,
+        p_amount: 500,
+        p_on: null,
+        p_ref: '',
+        p_name: 'JOHN',
+        p_phone: '',
+        ...more,
+      });
+  await bad(peter.rpc('connect_till', { p_account: acc, p_number: '654321' }), /on a property first/);
+  await good(peter.from('buildings').update({ pay_kind: 'paybill', pay_number: '654 321' }).eq('id', bld).select());
+  for (const who of [rival, care, manager, mercy, nobody])
+    await bad(who.rpc('connect_till', { p_account: acc, p_number: '654321' }), /access|permission/);
+  const till = await good(peter.rpc('connect_till', { p_account: acc, p_number: '654321' }));
+  for (const who of [peter, rival, nobody]) {
+    await bad(who.from('tills').select('token'), /permission denied/);
+    await bad(who.rpc('till_token', { p_till: till }), /permission denied/);
+    await bad(who.rpc('till_live', { p_till: till }), /permission denied/);
+    await bad(
+      who.rpc('money_in', {
+        p_token: till,
+        p_number: '654321',
+        p_code: 'FAKE000001',
+        p_amount: 1,
+        p_on: null,
+        p_ref: 'A1',
+        p_name: '',
+        p_phone: '',
+      }),
+      /permission denied/,
+    );
+  }
+  const token = await good(s.rpc('till_token', { p_till: till }));
+  assert.equal(await good(arrive(till, 'WRONG00001')), 'unknown', 'the id is not the token');
+  // ten times at once, counted once
+  const same = await Promise.all(Array.from({ length: 10 }, () => arrive(token, 'SAME000001')));
+  assert.deepEqual(same.map((x) => x.data).sort(), [...Array(9).fill('again'), 'open']);
+  const [a] = await good(peter.from('arrivals').select('id, amount'));
+  for (const who of [rival, care, mercy, nobody]) await bad(who.from('arrivals').select());
+  await bad(peter.from('arrivals').update({ amount: 9 }).eq('id', a.id).select(), /permission denied/);
+  await bad(
+    peter
+      .from('arrivals')
+      .insert({ account_id: acc, number: '1', code: 'MADEUP0001', amount: 9, paid_on: '2026-12-01' }),
+    /permission denied/,
+  );
+  const home = (await good(peter.from('tenancies').select('id').is('end_date', null).limit(1)))[0].id;
+  for (const who of [rival, care, mercy, nobody])
+    await bad(who.rpc('place_arrival', { p_arrival: a.id, p_tenancy: home }), /access|permission/);
+  // two managers press at the same moment: one payment
+  const both = await Promise.all(
+    [peter, manager].map((w) => w.rpc('place_arrival', { p_arrival: a.id, p_tenancy: home })),
+  );
+  assert.equal(both.filter((x) => !x.error).length, 1);
+  assert.equal((await sql(`select count(*)::int n from public.payments where reference = 'SAME000001'`))[0].n, 1);
+  // another landlord proves later that the number is theirs: the first one stops being live
+  await good(s.rpc('till_live', { p_till: till }));
+  await run('/test/do', `insert into public.tills (account_id, number) values ('${racc}', '654321')`);
+  const theirs = (await sql(`select id from public.tills where account_id = '${racc}'`))[0].id;
+  await good(s.rpc('till_live', { p_till: theirs }));
+  assert.deepEqual((await sql('select count(*)::int n from public.tills where live_at is not null'))[0].n, 1);
+  await bad(rival.rpc('drop_till', { p_till: till }), /access/);
+  await good(peter.rpc('drop_till', { p_till: till }));
+});
+test('who may join: closed from the first name on, and only staff keeps the list', async () => {
+  const s = createClient(URL_, service, { auth: { persistSession: false } }),
+    may = (e) => good(s.rpc('may_join', { p_email: e }));
+  assert.equal(await may('stranger@test.ke'), true, 'open while the list is empty');
+  for (const who of [rival, care, mercy, nobody]) {
+    await bad(who.rpc('guests'), /access|permission/);
+    await bad(who.rpc('add_guest', { p_email: 'x@test.ke', p_name: '' }), /access|permission/);
+    await bad(who.rpc('drop_guest', { p_email: 'x@test.ke' }), /access|permission/);
+  }
+  await bad(peter.rpc('may_join', { p_email: 'x@test.ke' }), /permission denied/);
+  await good(peter.rpc('add_guest', { p_email: 'Guest@Test.ke', p_name: 'Guest' }));
+  assert.deepEqual(await Promise.all(['stranger@test.ke', 'guest@test.ke', 'mercy@test.ke'].map(may)), [
+    false,
+    true,
+    true,
+  ]);
+  await bad(
+    brian.rpc('create_account', { p_name: 'Brian', p_contact: 'Brian', p_phone: '0712345678' }),
+    /early access/,
+  );
+  await run('/test/do', `insert into private.staff values ('rival@test.ke')`);
+  await bad(peter.rpc('guests'), /access/);
+  assert.equal((await good(rival.rpc('guests'))).length, 1);
+  await run('/test/do', 'truncate private.staff, private.guests');
+});
+test('texts: only the owner switches them on, only for bills, reminders and receipts, at most six a month', async () => {
+  for (const who of [rival, care, manager, mercy, nobody])
+    await bad(who.rpc('set_texts', { p_account: acc, p_on: true }), /access|permission/);
+  await bad(peter.from('accounts').update({ texts: true }).eq('id', acc).select(), /permission denied/);
+  await good(peter.rpc('set_texts', { p_account: acc, p_on: true }));
+  const t = (await good(peter.from('tenancies').select('id').is('end_date', null).limit(1)))[0].id;
+  await run('/test/do', `update public.tenancies set phone = '0712 345 678' where id = '${t}'`);
+  for (let i = 0; i < 8; i++)
+    await good(
+      peter.rpc('add_payment', {
+        p_tenancy: t,
+        p_amount: 10,
+        p_paid_on: '2026-12-01',
+        p_method: 'cash',
+        p_reference: '',
+        p_note: '',
+        p_key: randomUUID(),
+      }),
+    );
+  assert.equal(
+    (await sql(`select count(*)::int n from public.notices where tenancy_id = '${t}' and text_to is not null`))[0].n,
+    6,
+  );
+});
+test('two steps: a password alone reads nothing once they are on', async () => {
+  await run(
+    '/test/do',
+    `insert into auth.mfa_factors (user_id, status, secret) values ('${ID.peter}', 'verified', 'x'), ('${ID.mercy}', 'unverified', 'x')`,
+  );
+  for (const t of ['accounts', 'buildings', 'tenancies', 'payments']) await bad(peter.from(t).select());
+  await bad(peter.rpc('homes_now', { p_account: acc }), /access/);
+  const whole = createClient(URL_, anon, {
+    auth: { persistSession: false },
+    global: { headers: { Authorization: `Bearer ${jwt({ sub: ID.peter, role: 'authenticated', aal: 'aal2' })}` } },
+  });
+  assert.equal((await good(whole.from('accounts').select())).length, 1);
+  await run('/test/do', 'truncate auth.mfa_factors');
+});
 test('closing the account removes everything of that account and nothing of others', async () => {
   await bad(peter.rpc('close_account', { p_account: acc, p_name: 'wrong' }), /does not match/);
   await good(peter.rpc('close_account', { p_account: acc, p_name: 'Jacaranda Homes' }));

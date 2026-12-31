@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
-import Link from '@/ui/link';
 import {
   closeAccount,
   invite,
@@ -18,8 +17,11 @@ import { pushKeys } from '@/lib/push';
 import { anyone, buildings, me, type Role } from '@/lib/session';
 import { Bar } from '@/ui/bar';
 import { Choice, Field, Form, Row, Sheet } from '@/ui/kit';
+import { Icon } from '@/ui/icon';
 import { NotifyMe } from '@/ui/notify-me';
 import { SignOut } from '@/ui/sign-out';
+import { Tills } from '@/ui/tills';
+import { TwoStep } from '@/ui/two-step';
 export const metadata: Metadata = { title: 'Settings' };
 const ROLE = { owner: 'Owner', manager: 'Manager', caretaker: 'Caretaker' } as const;
 const KINDS: Record<'run' | 'care' | 'tenant', [string, string][]> = {
@@ -62,6 +64,7 @@ async function Team() {
           .order('created_at'),
       ) as { id: string; email: string; role: Role; expires_at: string }[])
     : [];
+  const staff = m.owns && (await s.rpc('is_staff')).data === true;
   return (
     <>
       <section className="card">
@@ -175,12 +178,28 @@ async function Team() {
           ) : null}
         </section>
       ) : null}
+      {m.owns ? <Tills account={m.account.id} all={all} /> : null}
+      {m.owns ? (
+        <section className="card">
+          <h2>Your data</h2>
+          <a className="row" href="/settings/copy" download>
+            <i className="pic">
+              <Icon name="save" />
+            </i>
+            <span>
+              <strong>Take a copy</strong>
+              <small>Homes, tenants, bills and payments in one Excel file</small>
+            </span>
+          </a>
+          {staff ? <Row href="/early" icon="key" title="Early access" sub="Which landlords may join" /> : null}
+        </section>
+      ) : null}
       {m.owns ? (
         <Sheet label="Close this account" title="Close this account?" kind="linkbtn">
           <Form action={closeAccount} label="Delete everything" kind="danger">
             <p>
               This deletes every property, tenant, bill and payment of {m.account.name} for good. Nobody can bring it
-              back. <Link href="/reports">Take your records first.</Link>
+              back. <a href="/settings/copy">Take a copy first.</a>
             </p>
             <Field label={`Type ${m.account.name} to go on`} name="name" required />
           </Form>
@@ -193,7 +212,7 @@ async function Team() {
 export default async function Settings() {
   const p = await anyone(),
     name = p.team?.name ?? p.home!.name,
-    theme = (await cookies()).get('theme')?.value ?? 'auto',
+    theme = (await cookies()).get('theme')?.value ?? 'light',
     pref = (await (await db()).from('prefs').select('off, mail').eq('user_id', p.id).maybeSingle()).data as {
       off: string[];
       mail: boolean;
@@ -244,6 +263,7 @@ export default async function Settings() {
                   />
                 </Form>
               </Sheet>
+              <TwoStep on={!!p.code} />
               <SignOut />
             </div>
           </section>

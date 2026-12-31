@@ -121,7 +121,7 @@ export async function claimHome(_: State, f: FormData) {
   });
 }
 export async function setTheme(f: FormData) {
-  const to = z.enum(['light', 'dark', 'auto']).catch('auto').parse(f.get('theme'));
+  const to = z.enum(['light', 'dark', 'auto']).catch('light').parse(f.get('theme'));
   (await cookies()).set('theme', to, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 31536000 });
   revalidatePath('/', 'layout');
 }

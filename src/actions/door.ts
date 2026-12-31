@@ -1,13 +1,14 @@
 'use server';
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import * as v from '@/lib/act';
 import { read, Said, say, type State } from '@/lib/act';
-import { db, loginLink } from '@/lib/db';
+import { asServer, db, loginLink } from '@/lib/db';
 import { env } from '@/lib/env';
 import { ip, slow } from '@/lib/guard';
 import { letter, mail } from '@/lib/mail';
-import { person } from '@/lib/session';
+import { asking, person } from '@/lib/session';
 
 const password = z
   .string('Please choose a password.')
@@ -25,7 +26,7 @@ export async function signIn(_: State, f: FormData) {
     await slow('in-ip', from, 60, 600);
     await slow('in', `${d.email} ${from}`, 10, 600); // by place, so that a stranger elsewhere cannot lock the owner out
     await slow('in-all', d.email, 60, 600);
-    const { error } = await (await db()).auth.signInWithPassword(d);
+    const { data, error } = await (await db()).auth.signInWithPassword(d);
     if (error?.code === 'email_not_confirmed')
       throw new Said(
         'Please open the email we sent you and confirm your address first. You can sign up again to get a new one.',
@@ -36,7 +37,76 @@ export async function signIn(_: State, f: FormData) {
       console.error('sign in', error.code);
       throw new Said('Signing in did not work just now. Please try again.');
     }
+    const next = inside(f.get('next'));
+    if (data.user?.factors?.some((x) => x.status === 'verified'))
+      redirect('/two-step' + (next === '/' ? '' : `?next=${encodeURIComponent(next)}`));
+    redirect(next);
+  });
+}
+
+const code = z.preprocess(
+  (x) => String(x ?? '').replace(/\s/g, ''),
+  z.string().regex(/^\d{6}$/, 'The code has 6 numbers. Look in the app on your phone.'),
+);
+/** The second step: the code from the app on their phone */
+export async function twoStep(_: State, f: FormData) {
+  return say(async () => {
+    const p = await asking(),
+      d = read(f, { code });
+    if (!p) redirect('/sign-in');
+    if (p.code && p.wait) {
+      await slow('two', p.id, 8, 900);
+      const { error } = await (await db()).auth.mfa.challengeAndVerify({ factorId: p.code, code: d.code });
+      if (error) throw new Said('This code is not right, or it is too old. Type the one you see now.');
+    }
     redirect(inside(f.get('next')));
+  });
+}
+/** Turning it on: a picture to scan, then the first code proves that it works */
+export async function startTwoStep(): Promise<{ id: string; picture: string; key: string } | { error: string }> {
+  let got = { id: '', picture: '', key: '' };
+  const said = await say(async () => {
+    const p = await person();
+    if (!p) redirect('/sign-in');
+    const { mfa } = (await db()).auth;
+    await slow('two-new', p.id, 10, 3600);
+    // what was begun and never finished stands in the way of a new one
+    for (const x of (await mfa.listFactors()).data?.all ?? [])
+      if (x.status !== 'verified') await mfa.unenroll({ factorId: x.id });
+    const { data, error } = await mfa.enroll({ factorType: 'totp', friendlyName: 'Phone', issuer: 'Dirisha' });
+    if (error) {
+      console.error('two-step', error.code);
+      throw new Said('This did not work just now. Please try again in a few minutes.');
+    }
+    got = { id: data.id, picture: data.totp.qr_code, key: data.totp.secret };
+  });
+  return said?.error ? { error: said.error } : got;
+}
+export async function endTwoStep(_: State, f: FormData) {
+  return say(async () => {
+    const p = await person(),
+      d = read(f, { factor: v.id, code });
+    if (!p) redirect('/sign-in');
+    await slow('two', p.id, 8, 900);
+    const { mfa } = (await db()).auth;
+    const { error } = await mfa.challengeAndVerify({ factorId: d.factor, code: d.code });
+    if (error) throw new Said('This code is not right, or it is too old. Type the one you see now.');
+    revalidatePath('/settings');
+    return { ok: 'Two steps are on' };
+  });
+}
+export async function dropTwoStep(_: State, f: FormData) {
+  return say(async () => {
+    const p = await person(),
+      d = read(f, { code });
+    if (!p?.code) throw new Said('It is off already.');
+    await slow('two', p.id, 8, 900);
+    const { mfa } = (await db()).auth;
+    if ((await mfa.challengeAndVerify({ factorId: p.code, code: d.code })).error)
+      throw new Said('This code is not right, or it is too old. Type the one you see now.');
+    if ((await mfa.unenroll({ factorId: p.code })).error)
+      throw new Said('This did not work just now. Please try again.');
+    revalidatePath('/settings');
   });
 }
 export async function signUp(_: State, f: FormData) {
@@ -44,6 +114,12 @@ export async function signUp(_: State, f: FormData) {
     const d = read(f, { email: v.email, password, agree: z.literal('on', 'Please tick the box to agree.') });
     await slow('up-ip', await ip(), 10, 3600);
     await slow('up', d.email, 4, 3600);
+    // Invited people and tenants, and landlords from the early access list. Until the list has a name, the door is open
+    const may = await asServer().rpc('may_join', { p_email: d.email });
+    if (!may.error && may.data === false)
+      throw new Said(
+        'This email has no invitation yet. Use the address your landlord has, or ask us for early access.',
+      );
     const { token, code } = await loginLink('signup', d.email, d.password);
     // The answer is the same whether or not the address is known, so nobody can find out who has an account
     const sent = token

@@ -1,4 +1,4 @@
-import { anyone, me, todo } from '@/lib/session';
+import { anyone, arrived, me, todo } from '@/lib/session';
 import { Dock } from '@/ui/dock';
 
 export default async function App({ children }: { children: React.ReactNode }) {
@@ -15,6 +15,7 @@ export default async function App({ children }: { children: React.ReactNode }) {
   else {
     const m = await me(),
       t = await todo(),
+      money = (await arrived()).length,
       open = t.issues.filter((i) => i.state !== 'done').length;
     tabs = m.runs
       ? [
@@ -22,7 +23,7 @@ export default async function App({ children }: { children: React.ReactNode }) {
           { href: '/properties', name: 'Properties', icon: 'build' },
           { href: '/add', name: 'Add', icon: 'plus' },
           { href: '/reports', name: 'Reports', icon: 'chart' },
-          { href: '/todo', name: 'To do', icon: 'inbox', badge: t.proofs.length + t.moves.length + open },
+          { href: '/todo', name: 'To do', icon: 'inbox', badge: money + t.proofs.length + t.moves.length + open },
         ]
       : [
           { href: '/', name: 'Today', icon: 'home' },

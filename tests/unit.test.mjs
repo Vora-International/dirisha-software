@@ -123,3 +123,55 @@ test('the report of one tenant covers the oldest month first and adds up', () =>
   assert.deepEqual([a.paid, a.left, a.ahead], [350, 0, 150]);
   assert.equal(fileName('Mercy "A" / Achieng', 'B2', '2026-12-31'), 'Mercy A Achieng B2 Report 2026-12-31');
 });
+
+const { readPeople, door } = await import('../src/lib/people.ts');
+const homes = ['A1', 'A2', 'B1', 'B2', '101', '102'];
+const short = (l) => l.map((p) => [p.unit, p.who, p.tel, p.rent]);
+test('a list of tenants is read from a message, however it is written', () => {
+  assert.deepEqual(
+    short(
+      readPeople(
+        '1. A1 Mary Wanjiku 0712 345 678 18,000\nHse A2 - John Otieno +254722111222 ksh 18k\nFaith Chebet B1 0733000111\n101: Ali Noor 712000999 25000/=\nTotal 61,000',
+        homes,
+      ),
+    ),
+    [
+      ['A1', 'Mary Wanjiku', '0712345678', 18000],
+      ['A2', 'John Otieno', '0722111222', 18000],
+      ['B1', 'Faith Chebet', '0733000111', 0],
+      ['101', 'Ali Noor', '0712000999', 25000],
+    ],
+  );
+});
+test('a list of tenants is read from a table, with headings or without', () => {
+  assert.deepEqual(
+    short(
+      readPeople(
+        'My flats 2026\nHouse No,First Name,Last Name,Phone Number,Monthly Rent,Email\nB02,"Achieng, Mercy",Atieno,712345678,"18,500",Mercy@Mail.com\nB1,Vacant,,,18500,\nTotal,,,,37000,',
+        homes,
+      ),
+    ),
+    [
+      ['B02', 'Achieng, Mercy Atieno', '0712345678', 18500],
+      ['B1', '', '', 18500],
+    ],
+  );
+  assert.equal(door('House B-02'), door('b2'));
+  assert.equal(readPeople('B2,Mercy,x@y.co', homes)[0].email, 'x@y.co');
+  assert.deepEqual(
+    short(
+      readPeople(
+        [
+          ['Grace Wanjiku', 101, 254712345678, 12000],
+          ['Ali Noor', 102, 254733000111, 13000],
+        ],
+        homes,
+      ),
+    ),
+    [
+      ['101', 'Grace Wanjiku', '0712345678', 12000],
+      ['102', 'Ali Noor', '0733000111', 13000],
+    ],
+  );
+  assert.deepEqual(readPeople('', homes), []);
+});

@@ -9,6 +9,7 @@ const SECRET = 'a-secret-only-for-tests-on-this-computer',
   REST = 3098,
   PORT = 3099,
   DB = 'dirisha_test';
+const OLD = Number(process.env.OLD);
 const here = (f) => new URL('../' + f, import.meta.url);
 const su = (args, input) =>
   execFileSync('su', ['postgres', '-c', args], { input, stdio: ['pipe', 'pipe', 'pipe'] })
@@ -29,6 +30,7 @@ for (const f of [
   'tests/local.sql',
   ...readdirSync(here('supabase/migrations'))
     .sort()
+    .slice(0, OLD || undefined) // OLD=2: the database before the last file, which the app must also live with
     .map((f) => 'supabase/migrations/' + f),
 ])
   sql(readFileSync(here(f), 'utf8'));
@@ -52,6 +54,24 @@ let files = {},
   links = new Map(),
   dead = new Set();
 const known = new Map(); // so that a login check costs what it costs in the real service: next to nothing
+const factors = (id) =>
+  JSON.parse(
+    sql(
+      `select coalesce(jsonb_agg(jsonb_build_object('id', id, 'friendly_name', friendly_name, 'factor_type', factor_type, 'status', status, 'created_at', created_at, 'updated_at', created_at)), '[]') from auth.mfa_factors where user_id = ${lit(id)}`,
+    ),
+  );
+// The same code an app on a phone would show
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const totp = (key, step) => {
+  const bits = [...key].map((c) => B32.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const k = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2))),
+    n = Buffer.alloc(8);
+  n.writeBigUInt64BE(BigInt(step));
+  const h = createHmac('sha1', k).update(n).digest(),
+    o = h[19] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0');
+};
+const outbox = []; // texts and what Safaricom was told
 const person = (id) => {
   if (known.has(id)) return known.get(id);
   const p = look(id);
@@ -69,12 +89,13 @@ const look = (id) => {
       email_confirmed_at: u.email_confirmed_at,
       app_metadata: {},
       user_metadata: {},
+      factors: factors(id),
       created_at: '2026-01-01T00:00:00Z',
     }
   );
 };
 const open = new Map();
-const session = (id) => {
+const session = (id, aal = 'aal1') => {
   const sid = randomUUID(),
     access_token = jwt({
       sub: id,
@@ -82,11 +103,13 @@ const session = (id) => {
       aud: 'authenticated',
       email: person(id).email,
       session_id: sid,
+      aal,
+      amr: [{ method: 'password', timestamp: Math.floor(Date.now() / 1000) }],
       iat: Math.floor(Date.now() / 1000),
       exp: Math.floor(Date.now() / 1000) + 3600,
     }),
     r = randomBytes(9).toString('hex');
-  refresh.set(r, { id, sid });
+  refresh.set(r, { id, sid, aal });
   open.set(sid, id);
   return {
     access_token,
@@ -118,14 +141,46 @@ createServer(async (q, r) => {
   try {
     if (p === '/test/reset') {
       known.clear();
-      sql('truncate auth.users, public.accounts, private.tries, private.told, storage.objects cascade');
+      sql(
+        `truncate auth.users, public.accounts, private.tries, private.told${OLD ? '' : ', private.guests, private.staff'}, storage.objects cascade`,
+      );
       files = {};
+      outbox.length = 0;
       refresh = new Map();
       links = new Map();
       return out(200, {});
     }
     if (p === '/test/sql') return out(200, JSON.parse(sql(`select coalesce(jsonb_agg(x), '[]') from (${raw}) x`)));
     if (p === '/test/do') return (sql(raw.toString()), out(200, {}));
+    if (p === '/test/outbox') return out(200, outbox);
+    if (p === '/test/code') return out(200, totp(raw.toString(), Math.floor(Date.now() / 30000)));
+    // Safaricom: these keys are right, everything else is refused
+    if (p === '/daraja/oauth/v1/generate')
+      return Buffer.from((q.headers.authorization || '').slice(6), 'base64').toString() === 'right-key-1:right-secret-1'
+        ? out(200, { access_token: 'a-token', expires_in: '3599' })
+        : out(400, { errorCode: '400.008.01', errorMessage: 'Invalid Authentication passed' });
+    if (p === '/daraja/mpesa/c2b/v2/registerurl') {
+      const b = json();
+      outbox.push({ to: 'safaricom', ...b });
+      return /m-?pesa|safaricom/i.test(b.ConfirmationURL + b.ValidationURL)
+        ? out(400, { errorCode: '400.002.02', errorMessage: 'Bad Request - Invalid ConfirmationURL' })
+        : out(200, { ConversationID: '1', ResponseCode: '0', ResponseDescription: 'success' });
+    }
+    if (p === '/at/version1/messaging') {
+      const b = Object.fromEntries(new URLSearchParams(raw.toString()));
+      outbox.push({ by: 'sms', ...b });
+      return out(201, {
+        SMSMessageData: { Message: 'Sent to 1/1', Recipients: [{ statusCode: 101, number: b.to, status: 'Success' }] },
+      });
+    }
+    if (p.startsWith('/wa/')) {
+      const b = json();
+      outbox.push({ by: 'whatsapp', to: b.to, words: b.template.components[0].parameters.map((x) => x.text) });
+      // this number has no WhatsApp, so the SMS takes over
+      return b.to === '254700000009'
+        ? out(400, { error: { code: 131026 } })
+        : out(200, { messages: [{ id: 'wamid.1' }] });
+    }
     if (!q.headers.apikey) return out(401, { message: 'No API key found in request' });
     if (p === '/auth/v1/admin/generate_link') {
       if (q.headers.apikey !== KEYS.secret)
@@ -176,7 +231,7 @@ createServer(async (q, r) => {
         const f = refresh.get(b.refresh_token);
         if (!f || dead.has(f.sid))
           return out(400, { code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' });
-        return out(200, session(f.id));
+        return out(200, session(f.id, f.aal));
       }
       const f = JSON.parse(
         sql(
@@ -201,6 +256,52 @@ createServer(async (q, r) => {
       if (m === 'PUT') sql(`update auth.users set pass = ${lit(json().password)} where id = ${lit(uid)}`);
       return out(200, person(uid));
     }
+    const fa = /^\/auth\/v1\/factors(?:\/([0-9a-f-]+)(?:\/(challenge|verify))?)?$/.exec(p);
+    if (fa) {
+      if (!uid) return out(403, { code: 403, error_code: 'session_not_found', msg: 'Session not found' });
+      const [, id, step] = fa;
+      known.delete(uid);
+      if (!id) {
+        const key = [...randomBytes(32)].map((x) => B32[x % 32]).join('');
+        const f = sql(
+          `insert into auth.mfa_factors (user_id, friendly_name, secret) values (${lit(uid)}, ${lit(json().friendly_name ?? '')}, ${lit(key)}) returning id`,
+        );
+        return out(200, {
+          id: f,
+          type: 'totp',
+          friendly_name: 'Phone',
+          totp: {
+            qr_code:
+              '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0h3v3H0zM6 0h3v3H6zM0 6h3v3H0z"/></svg>',
+            secret: key,
+            uri: 'otpauth://totp/x',
+          },
+        });
+      }
+      const f = JSON.parse(
+        sql(
+          `select coalesce((select row_to_json(f) from auth.mfa_factors f where id = ${lit(id)} and user_id = ${lit(uid)}), 'null')`,
+        ),
+      );
+      if (!f) return out(404, { code: 404, error_code: 'mfa_factor_not_found', msg: 'Factor not found' });
+      if (m === 'DELETE') {
+        if (f.status === 'verified' && claims.aal !== 'aal2')
+          return out(422, {
+            code: 422,
+            error_code: 'insufficient_aal',
+            msg: 'AAL2 required to unenroll verified factor',
+          });
+        sql(`delete from auth.mfa_factors where id = ${lit(id)}`);
+        return out(200, { id });
+      }
+      if (step === 'challenge')
+        return out(200, { id: randomUUID(), type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 });
+      const now = Math.floor(Date.now() / 30000);
+      if (![now, now - 1].some((n) => totp(f.secret, n) === json().code))
+        return out(422, { code: 422, error_code: 'mfa_verification_failed', msg: 'Invalid TOTP code entered' });
+      sql(`update auth.mfa_factors set status = 'verified' where id = ${lit(id)}`);
+      return out(200, session(uid, 'aal2'));
+    }
     if (p === '/auth/v1/.well-known/jwks.json') return out(200, { keys: [] });
     if (p.startsWith('/rest/v1/')) {
       const h = Object.fromEntries(
@@ -221,7 +322,7 @@ createServer(async (q, r) => {
     const may = (s) => {
       try {
         return sql(
-          `begin; set local role ${uid ? 'authenticated' : 'anon'}; set local request.jwt.claims = ${lit(JSON.stringify({ sub: uid }))}; ${s}; commit;`,
+          `begin; set local role ${uid ? 'authenticated' : 'anon'}; set local request.jwt.claims = ${lit(JSON.stringify({ sub: uid, aal: claims.aal }))}; ${s}; commit;`,
         );
       } catch {
         return null;

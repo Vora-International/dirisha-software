@@ -4,6 +4,7 @@ import { asServer } from './db';
 import { env } from './env';
 import { letter, mail } from './mail';
 import { push, type Sub } from './push';
+import { text } from './text';
 
 type Notice = {
   id: string;
@@ -15,6 +16,8 @@ type Notice = {
   login: boolean;
   account: { name: string; phone: string; email: string };
   paper: string | null;
+  text?: string | null;
+  home?: string | null;
   subs: Sub[];
 };
 /** Sends every notice that waits, to phones and by email. The database hands out each one once */
@@ -32,6 +35,16 @@ export async function deliver() {
             const r = await push(s, { title: n.title, body: n.body, href: n.href, tag: n.id });
             if (r === 'gone') await asServer().rpc('drop_push', { p_endpoint: s.endpoint });
           }),
+          n.text
+            ? text({
+                to: n.text,
+                from: n.account.name,
+                title: n.home ? `Home ${n.home}: ${n.title}` : n.title,
+                body: n.body,
+                // the page of the bill opens without a login, which most phones that get texts do not have
+                href: n.paper ? `${env.app}/p/${n.paper}` : '',
+              })
+            : null,
           n.mail
             ? mail({
                 to: n.mail,

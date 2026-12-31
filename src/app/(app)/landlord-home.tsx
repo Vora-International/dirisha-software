@@ -5,7 +5,7 @@ import { books, latest } from '@/lib/books';
 import { db } from '@/lib/db';
 import { hello, monthName, num, step, today } from '@/lib/format';
 import { explore, monthly, split, sum, unusual, view, type Spec } from '@/lib/report';
-import { buildings, homes, me, todo } from '@/lib/session';
+import { arrived, buildings, homes, me, todo } from '@/lib/session';
 import { ISSUE, KIND, type Building, type HomeNow } from '@/lib/types';
 import { Bar } from '@/ui/bar';
 import { Front } from '@/ui/front';
@@ -108,6 +108,7 @@ export async function LandlordHome() {
       ),
     ]);
   }
+  const money = (await arrived()).length;
   const owe = l.filter((h) => (h.owed ?? 0) > 0).length,
     odd = unusual(six).slice(0, 4),
     open = t.issues.filter((i) => i.state !== 'done'),
@@ -148,6 +149,14 @@ export async function LandlordHome() {
               <Link href="/todo">See all</Link>
             </div>
             <div className="card">
+              {money ? (
+                <Row
+                  href="/todo"
+                  icon="money"
+                  title={many(money, 'payment') + ' without a home'}
+                  sub="M-Pesa says it is there. Say whose it is"
+                />
+              ) : null}
               {t.proofs.length ? (
                 <Row
                   href="/todo"
@@ -183,7 +192,7 @@ export async function LandlordHome() {
               {!lived ? (
                 <Row href="/tenants/new" icon="user" title="Add your tenants" sub="All homes on one page" />
               ) : null}
-              {t.proofs.length || t.moves.length || open.length || noBill.length || !lived ? null : (
+              {money || t.proofs.length || t.moves.length || open.length || noBill.length || !lived ? null : (
                 <p className="none">Nothing waits for you.</p>
               )}
             </div>

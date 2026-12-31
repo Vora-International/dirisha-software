@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
-const OPEN = /^\/(welcome|sign-in|sign-up|forgot|confirm|p\/|offline|api\/cron$)/;
+const OPEN = /^\/(welcome|sign-in|sign-up|forgot|confirm|p\/|offline|api\/cron$|api\/paid\/|two-step)/;
 
 /** Runs before every page: keeps the session fresh, sends strangers to sign in, and sets the content security policy. */
 export async function proxy(request: NextRequest) {
@@ -30,7 +30,7 @@ export async function proxy(request: NextRequest) {
     signedIn = false;
 
   const path = request.nextUrl.pathname;
-  if (!path.startsWith('/p/') && path !== '/offline' && path !== '/api/cron') {
+  if (!path.startsWith('/p/') && path !== '/offline' && path !== '/api/cron' && !path.startsWith('/api/paid/')) {
     const app = process.env.APP_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://' : 'http://');
     const db = createServerClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
       cookieOptions: { name: 'dirisha', httpOnly: true, secure: app.startsWith('https'), sameSite: 'lax', path: '/' },
