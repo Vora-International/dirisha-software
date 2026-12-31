@@ -117,6 +117,9 @@
 .sums .all dt {
   color: inherit;
 }
+.sums .all > * {
+  white-space: nowrap;
+}
 .paper .foot {
   border-top: 1px solid var(--line);
   padding-top: 14px;

@@ -306,8 +306,8 @@
     padding: 14px 18px;
   }
   .bulk legend,
-  .bulk label,
-  .bulk .c-name {
+  .bulk fieldset label,
+  .bulk fieldset .c-name {
     grid-column: auto;
   }
   .bulk details > div {
@@ -316,6 +316,7 @@
   .bulk,
   .bulk > .fill {
     max-width: 960px;
+    margin-left: 0;
   }
   .bulk > .btn {
     max-width: 320px;

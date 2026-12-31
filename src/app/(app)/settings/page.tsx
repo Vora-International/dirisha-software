@@ -141,7 +141,6 @@ async function Team() {
               key={b.id}
               href={`/properties/${b.id}/edit`}
               title={b.name}
-              sub="Prices, payment and reminders"
               end={
                 b.pay_number
                   ? `${{ paybill: 'Paybill', till: 'Till', phone: 'Phone', '': '' }[b.pay_kind]} ${b.pay_number}`
@@ -249,8 +248,19 @@ export default async function Settings() {
                 <button className="btn quiet">Switch</button>
               </form>
             ) : null}
-            <div className="btns">
-              <Sheet label="Password" title="New password" icon="key">
+            <div className="rows">
+              <Sheet
+                label="Password"
+                title="New password"
+                face={
+                  <>
+                    <span>
+                      <strong>Password</strong>
+                    </span>
+                    <Icon name="right" />
+                  </>
+                }
+              >
                 <Form action={newPassword} label="Change password">
                   <Field
                     label="New password"

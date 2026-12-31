@@ -3,6 +3,7 @@
 <p align="center">Rent software for Kenya. Landlords see who has paid. Caretakers read the meters. Tenants have their bills, receipts and repairs in one place.</p>
 <p align="center">
   <a href="https://dirisha.vorainternational.com">Website</a> ·
+  <a href="docs/launch.md">Launch guide</a> ·
   <a href="docs/architecture.md">Architecture</a> ·
   <a href="SECURITY.md">Security</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
@@ -31,6 +32,8 @@ Red is unpaid, yellow is part paid, green is paid. It means the same on every pa
 - A page for each tenant: what was billed, what was paid and when, as a PDF or an Excel file with their name on it
 - Moving out: the check, photos, damage, and what is left of the deposit
 - Twelve reports with filters, for Excel or print
+- Tenants from an Excel file or a pasted list
+- M-Pesa payments that confirm themselves, once the till is connected
 
 **Caretakers**
 
@@ -45,7 +48,7 @@ Red is unpaid, yellow is part paid, green is paid. It means the same on every pa
 - Report what is broken, and ask to move out
 - After three weeks without payment, the card warns that the tenancy may be cancelled
 
-Everybody signs in with their email. Tenants and caretakers come in by invitation. New landlords [ask for early access](https://dirisha.vorainternational.com/contact).
+Everybody signs in with their email, and with a second step if they want it. Tenants and caretakers come in by invitation. New landlords [ask for early access](https://dirisha.vorainternational.com/contact).
 
 Money never passes through Dirisha. Tenants pay the landlord's own till, paybill or bank.
 
@@ -71,7 +74,8 @@ flowchart LR
   S -->|"as the signed-in person"| D
   S --> A
   S --> F
-  S -->|"bills, receipts, reminders"| M["Email"]
+  S -->|"bills, receipts, reminders"| M["Email, WhatsApp, SMS"]
+  K["M-Pesa"] -->|"money that came in"| S
   S -->|"notices"| N["Phones that said yes"]
 ```
 
@@ -93,15 +97,15 @@ src/
       home/[id]/     one home: its tenant, meters, bills, and report/ as a page, PDF and Excel file
       pay/           send a payment, and the thank-you
     p/               a bill or receipt, opened from its private link, and the PDF
-    api/             readings from the phone, and the morning job
-  actions/           everything that changes something: door, account, homes, tenants, money
-  lib/               session, database, sums, house numbers, reports, PDF, Excel, email, push
+    api/             readings from the phone, M-Pesa messages, and the morning job
+  actions/           everything that changes something: door, account, homes, tenants, money, launch
+  lib/               session, database, sums, house numbers, reports, PDF, Excel, email, texts, push, M-Pesa
   ui/                what pages are made of: the building, the money card, search, charts, forms
   styles/            one file for each part of the look. Colours, light and dark, are in base.css
   proxy.ts           runs before every page: session and security policy
 supabase/migrations  the database: tables, rules, functions
 tests/               see below
-docs/                how it works inside, and the pictures on this page
+docs/                launch guide, how it works inside, and the pictures on this page
 public/img           the houses, by day and by night
 ```
 
@@ -126,6 +130,8 @@ npm run dev                     # http://localhost:3000
 | `APP_URL`                             | Address of the app, used in links                                                                         |
 | `SMTP_USER`, `SMTP_HOST`, `SMTP_PORT` | Optional. The mailbox, if not the usual one                                                               |
 
+M-Pesa, WhatsApp, SMS and backups each have their own keys, all optional: see the [launch guide](docs/launch.md).
+
 Secrets live in Vercel only. Never in this repository, in a chat or in a screenshot.
 
 ## Tests
@@ -136,18 +142,19 @@ Secrets live in Vercel only. Never in this repository, in a chat or in a screens
 | `npm test`                         | Sums, dates, M-Pesa messages, and that all reports agree with each other under every filter                          |
 | `npm run test:rules`               | The database rules, attacked by a rival landlord, a caretaker, a tenant and a stranger                               |
 | `npm run test:app`                 | From sign up to moving out with three people and an attacker, without internet, with reminders, push and Excel files |
+| `python3 tests/launch_test.py`     | M-Pesa that confirms itself, texts, lists from Excel, the guest list, two steps, and what search engines may see     |
 | `python3 tests/buttons_test.py`    | Every other button and form, one person in two roles, a dead and a slow line, closing the account                    |
 | `python3 tests/everywhere_test.py` | Every page for every role on ten screens, 320 to 1920 pixels. Accessibility in light and dark                        |
 | `python3 tests/browsers.py`        | The same app in Firefox and in WebKit, the engine of Safari                                                          |
 
-The last five use a real Postgres 16 and PostgREST on your own computer. Build first, then:
+The last six use a real Postgres 16 and PostgREST on your own computer. Build first, then:
 
 ```bash
 POSTGREST=/path/to/postgrest bash tests/up.sh
 curl -X POST --data-binary @tests/seed.sql http://localhost:3099/test/do   # a sample landlord, not for test:app and test:rules
 ```
 
-Login, mail and push services are stand-ins in `tests/stack.mjs` and `tests/mail.mjs`. No test touches live data.
+Login, mail, push, M-Pesa and text services are stand-ins in `tests/stack.mjs` and `tests/mail.mjs`. No test touches live data.
 
 ## Going live
 

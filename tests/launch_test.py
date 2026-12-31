@@ -147,14 +147,14 @@ with app() as B:
 
     # ───────────── two steps ─────────────
     peter.go('/settings')
-    peter.press('Two-step sign-in').press('Start', _in=peter.open)
+    peter.press('Two-step sign-in Off').press('Start', _in=peter.open)
     peter.open.locator('.scan').wait_for()
     key = peter.open.locator('.key').inner_text().strip()
     peter.fill(peter.open, code='000000').press('Turn it on', _in=peter.open)
     peter.say('not right')
     peter.fill(peter.open, code=code(key)).press('Turn it on', _in=peter.open)
     peter.open.wait_for(state='detached', timeout=10000)
-    peter.say('Two steps are on')
+    peter.g.get_by_role('button', name='Two-step sign-in On', exact=True).wait_for()
     thief = Person(B).go('/sign-in').fill(email='peter@test.ke', password='jacaranda-2028').press('Sign in')
     thief.say('Your code')
     thief.fits('your code')
@@ -166,8 +166,15 @@ with app() as B:
     thief.fill(code=code(key)).press('Go on')
     thief.g.wait_for_url(APP + '/')
     T('the code does', 'Peter' in thief.text())
-    peter.press('Two steps are on').fill(peter.open, code=code(key)).press('Turn off', _in=peter.open)
+    peter.press('Two-step sign-in On').fill(peter.open, code=code(key)).press('Turn off', _in=peter.open)
     T('and it can be switched off', until(lambda: one('select count(*)::int from auth.mfa_factors') == 0))
+
+    # search engines see the welcome page and nothing else
+    out = Person(B)
+    front, door, bill = out.get('/welcome'), out.get('/sign-in'), out.get('/p/' + one('select token from public.bills limit 1'))
+    T('the welcome page may be found', 'x-robots-tag' not in front.headers and 'content="index, follow"' in front.text())
+    T('the login and the bills may not', all('noindex' in r.headers.get('x-robots-tag', '') and r.status == 200 for r in (door, bill)))
+    T('robots, sitemap and picture are open', 'Sitemap: ' in out.get('/robots.txt').text() and '/welcome</loc>' in out.get('/sitemap.xml').text() and out.get('/share.jpg').headers['content-type'] == 'image/jpeg')
 
     T('no errors in any browser', not Person.errors, Person.errors[:4])
 finish()

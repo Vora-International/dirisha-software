@@ -176,7 +176,7 @@ with app() as B:
     today = f'{NOW.tm_mday}/{NOW.tm_mon}/{NOW.tm_year % 100}'
     g.locator('textarea').fill(f'TLK4H7X2QP Confirmed. You have received Ksh22,390.00 from GRACE WANJIKU 0712000000 on {today} at 8:24 AM.')
     peter.say('for home A1')
-    T('the M-Pesa message fills in the form', g.input_value('[name=amount]') == '22390' and g.input_value('[name=reference]') == 'TLK4H7X2QP' and g.input_value('[name=tenancy]') == ten['A1'])
+    T('the M-Pesa message fills in the form', g.input_value('[name=amount]') == '22,390' and g.input_value('[name=reference]') == 'TLK4H7X2QP' and g.input_value('[name=tenancy]') == ten['A1'])
     peter.press('Save payment')
     g.wait_for_url('**/receipts/**')
     peter.say('Home A1 is paid')
@@ -188,7 +188,7 @@ with app() as B:
     peter.go('/payments/new').fill(tenancy=ten['A2'], amount='10000', method='cash', reference='')
     peter.c.set_offline(True)
     peter.press('Save payment').say('no connection')
-    T('a dead line keeps the form', g.input_value('[name=amount]') == '10000')
+    T('a dead line keeps the form', g.input_value('[name=amount]') == '10,000')
     peter.c.set_offline(False)
     peter.press('Save payment')
     g.wait_for_url('**/receipts/**')

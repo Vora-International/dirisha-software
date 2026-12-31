@@ -17,8 +17,12 @@ const config: NextConfig = {
           { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
           { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' },
           { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
-          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
         ],
+      },
+      // Search engines may show the welcome page. Bills, reports and everything behind the login stay out
+      {
+        source: '/((?!welcome$|robots\\.txt$|sitemap\\.xml$|llms\\.txt$|share\\.jpg$|icon).*)',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
       },
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
     ];

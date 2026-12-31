@@ -9,26 +9,30 @@
   border-radius: 24px;
   padding: 18px 18px 20px;
 }
+.bulk legend .plate {
+  justify-self: start;
+  width: fit-content;
+}
 .bulk legend {
   float: left;
   grid-column: 1/-1;
   padding: 0;
 }
-.bulk label {
+.bulk fieldset label {
   min-width: 0;
   grid-column: span 3;
   display: grid;
   gap: 4px;
 }
-.bulk label span {
+.bulk fieldset label span {
   font-size: 13px;
   color: var(--mut);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.bulk .c-name,
-.bulk .c-email {
+.bulk fieldset .c-name,
+.bulk fieldset .c-email {
   grid-column: 1/-1;
 }
 .bulk details {
@@ -50,11 +54,11 @@
 .bulk fieldset input {
   background: var(--bg) !important;
 }
-.bulk .tick {
+.bulk fieldset .tick {
   display: flex;
   grid-column: 1/-1;
 }
-.bulk .tick span {
+.bulk fieldset .tick span {
   font-size: 15px;
 }
 .bulk .tick input {

@@ -13,7 +13,7 @@ export default async function Properties() {
     <>
       <Bar
         title={m.runs ? 'Properties' : 'Homes'}
-        sub={`${all.length} ${all.length === 1 ? 'place' : 'places'}, ${l.length} homes`}
+        sub={`${all.length} ${all.length === 1 ? 'place' : 'places'}, ${l.length} ${l.length === 1 ? 'home' : 'homes'}`}
       />
       <Find homes={l} money={m.runs} names={Object.fromEntries(all.map((b) => [b.id, b.name]))}>
         {m.runs ? (
@@ -38,7 +38,7 @@ export default async function Properties() {
                 icon="build"
                 title={b.name}
                 sub={[KIND[b.kind], b.place].filter(Boolean).join(', ')}
-                end={`${l.filter((h) => h.building === b.id).length} homes`}
+                end={((n) => `${n} ${n === 1 ? 'home' : 'homes'}`)(l.filter((h) => h.building === b.id).length)}
               />
             ))}
             {all.length ? null : <p className="none">There is no property yet. The owner adds it.</p>}

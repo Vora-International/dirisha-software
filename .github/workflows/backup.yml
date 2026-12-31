@@ -1,0 +1,40 @@
+# A copy of the whole database every night, locked with a passphrase, kept for 30 days under "Actions".
+# Does nothing until the two secrets below exist, and refuses while the repository is public: anyone could download it there. How to switch it on, and how to bring a copy back: docs/launch.md
+name: Backup
+on:
+  schedule:
+    - cron: '30 23 * * *' # half past two at night in Nairobi
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - id: on
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "Not switched on yet: the secrets BACKUP_DATABASE_URL and BACKUP_PASSPHRASE are missing."
+          elif [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" != true ]; then
+            echo "::error::This repository is public. Make it private first, or anyone can download the copy."; exit 1
+          else echo "yes=1" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.on.outputs.yes
+        run: |
+          set -euo pipefail
+          docker run --rm -e DATABASE_URL postgres:17 sh -c 'pg_dump "$DATABASE_URL" --format=custom --no-owner --schema=public --schema=private --schema=auth' \
+            | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:BACKUP_PASSPHRASE -out dirisha.dump.enc
+          test "$(stat -c %s dirisha.dump.enc)" -gt 20000
+          # a copy that cannot be opened is no copy
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:BACKUP_PASSPHRASE -in dirisha.dump.enc | docker run --rm -i postgres:17 pg_restore --list | grep -q 'TABLE DATA public payments'
+      - if: steps.on.outputs.yes
+        uses: actions/upload-artifact@v4
+        with:
+          name: dirisha-${{ github.run_id }}
+          path: dirisha.dump.enc
+          retention-days: 30
+          if-no-files-found: error

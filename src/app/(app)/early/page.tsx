@@ -37,7 +37,10 @@ export default async function Early() {
             <Row
               key={g.email}
               title={g.name || g.email}
-              sub={[g.name ? g.email : '', g.joined ? `${g.homes} homes` : `Since ${shortDay(g.at)}`]
+              sub={[
+                g.name ? g.email : '',
+                g.joined ? `${g.homes} ${Number(g.homes) === 1 ? 'home' : 'homes'}` : `Since ${shortDay(g.at)}`,
+              ]
                 .filter(Boolean)
                 .join(', ')}
               end={

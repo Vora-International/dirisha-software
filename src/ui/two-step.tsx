@@ -1,6 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
 import { dropTwoStep, endTwoStep, startTwoStep } from '@/actions/door';
+import { Icon } from './icon';
 import { Form, Sheet } from './kit';
 
 const Code = () => (
@@ -54,16 +55,25 @@ function On() {
     </Form>
   );
 }
+const Face = ({ on }: { on: boolean }) => (
+  <>
+    <span>
+      <strong>Two-step sign-in</strong>
+    </span>
+    <b>{on ? 'On' : 'Off'}</b>
+    <Icon name="right" />
+  </>
+);
 export const TwoStep = ({ on }: { on: boolean }) =>
   on ? (
-    <Sheet key="on" label="Two steps are on" title="Turn two steps off?" icon="tick">
+    <Sheet key="on" label="Two-step sign-in" title="Turn two steps off?" face={<Face on />}>
       <Form action={dropTwoStep} label="Turn off" kind="danger">
         <p>Type a code from your app to turn it off. After that, your password alone opens Dirisha.</p>
         <Code />
       </Form>
     </Sheet>
   ) : (
-    <Sheet key="off" label="Two-step sign-in" title="Two-step sign-in" icon="key">
+    <Sheet key="off" label="Two-step sign-in" title="Two-step sign-in" face={<Face on={false} />}>
       <On />
     </Sheet>
   );

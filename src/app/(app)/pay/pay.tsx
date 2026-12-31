@@ -3,16 +3,10 @@ import { useState } from 'react';
 import { sendProof } from '@/actions/money';
 import { kes, num } from '@/lib/format';
 import { readMessage } from '@/lib/mpesa';
+import { Amount } from '@/ui/amount';
 import { Area, Choice, Field, FilePick, Form } from '@/ui/kit';
 import { Thanks } from './thanks';
 
-/** 18500 becomes 18,500 while it is typed */
-const nice = (v: string) => {
-  const [whole, part] = v.replace(/[^\d.]/g, '').split('.', 2);
-  return (
-    whole.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, ',') + (part === undefined ? '' : '.' + part.slice(0, 2))
-  );
-};
 /** All, a part, or months ahead. The message of M-Pesa fills in the rest */
 export function PayForm({
   owed,
@@ -55,25 +49,14 @@ export function PayForm({
     >
       <input type="hidden" name="key" value={key} />
       <input type="hidden" name="months" value={/^\d+$/.test(how) ? how : 0} />
-      <label className="sum-in">
-        <span>Enter amount</span>
-        <span>
-          <small>KSh</small>
-          <span className="grow" data-v={nice(f.amount) || '0'}>
-            <input
-              name="amount"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0"
-              aria-label="Amount you paid"
-              size={1}
-              value={nice(f.amount)}
-              onChange={(e) => (setHow('part'), up({ amount: e.target.value.replace(/[^\d.]/g, '').slice(0, 11) }))}
-              required
-            />
-          </span>
-        </span>
-      </label>
+      <Amount
+        label="Amount you paid"
+        value={f.amount}
+        onType={(v) => {
+          setHow('part');
+          up({ amount: v });
+        }}
+      />
       <div className="chips tight" role="group" aria-label="How much">
         {[
           ...(owed
