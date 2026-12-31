@@ -8,19 +8,44 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-![The first page of a landlord, with sample homes](docs/img/home.webp)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/home-dark.webp">
+  <img src="docs/img/home.webp" alt="The first page of a landlord: the building, lit windows for paid homes, and who still has to pay. Sample homes">
+</picture>
 
-Dirisha is Swahili for window. On the map of a property, the light comes on in every home that has paid.
+Dirisha is Swahili for window. When a home has paid, its light comes on. A dark window has not paid yet.
 
 ## Three people, one app
 
-| Landlord or manager                                                                                                                                                                                                                                                                                                                    | Caretaker                                                                                                                                                                                                        | Tenant                                                                                                                                                                                                                                 |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Properties of every kind: apartments, flats, bungalows, mansions, a single house<br>Homes from a bedsitter to five bedrooms, each with its own rent<br>All bills of a month with one button<br>Confirms what tenants say they paid<br>Costs, deposits, contracts, history<br>Eleven reports, own charts, filters, Excel, CSV and print | Types water and electricity, with a photo, also without internet<br>Sees and closes repairs<br>Checks a home before somebody moves out<br>Sees paid or not paid, and the one number that counts. Never an amount | Bills, receipts, meters and contract<br>Sends the M-Pesa message or a screenshot as proof<br>Pays all, a part, or up to a year ahead<br>Reports what is broken and follows it<br>Asks to move out and sees how the deposit was settled |
+| Landlord                                         | One home                                            | Tenant                                      | Three weeks late                                 | Caretaker                                                  |
+| ------------------------------------------------ | --------------------------------------------------- | ------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------- |
+| ![Who has paid, on a phone](docs/img/owner.webp) | ![One tenant, late, in red](docs/img/one-home.webp) | ![All paid, in green](docs/img/tenant.webp) | ![The warning to a tenant](docs/img/letter.webp) | ![Meters and repairs for the day](docs/img/caretaker.webp) |
 
-| The map of a property                                           | Knock on a home                                         | A tenant's first page                             |
-| --------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------- |
-| ![A block of flats, one label for each home](docs/img/map.webp) | ![An open door and who lives there](docs/img/door.webp) | ![Bill, meters and repairs](docs/img/tenant.webp) |
+Red is unpaid, yellow is part paid, green is paid. It means the same on every page.
+
+**Landlords and managers**
+
+- Apartments, flats, bungalows, mansions or a single house, from one unit to hundreds
+- House numbers their own way: A1, 101, G01, or anything they type
+- All bills of a month with one button, and reminders to those who owe
+- A page for each tenant: what was billed, what was paid and when, as a PDF or an Excel file with their name on it
+- Moving out: the check, photos, damage, and what is left of the deposit
+- Twelve reports with filters, for Excel or print
+
+**Caretakers**
+
+- Type water and electricity, with a photo, also without internet
+- See and close repairs, and check a home before somebody moves out
+- See paid or not paid. Never an amount
+
+**Tenants**
+
+- One card with what is due, and bills and receipts to download
+- Send the M-Pesa message or a screenshot as proof: all, a part, or up to a year ahead
+- Report what is broken, and ask to move out
+- After three weeks without payment, the card warns that the tenancy may be cancelled
+
+Everybody signs in with their email. Tenants and caretakers come in by invitation. New landlords [ask for early access](https://dirisha.vorainternational.com/contact).
 
 Money never passes through Dirisha. Tenants pay the landlord's own till, paybill or bank.
 
@@ -30,24 +55,24 @@ Next.js 16, React 19 and TypeScript on Vercel. Postgres, login and private files
 
 ```mermaid
 flowchart LR
-  subgraph Phone or computer
-    UI[Pages] --- Q[(Readings waiting<br/>on the phone)]
+  subgraph B["Phone or computer"]
+    UI["Pages"] --- Q[("Readings waiting<br/>on the phone")]
   end
-  subgraph Vercel, Frankfurt
-    P[Proxy<br/>session and security policy] --> S[Next.js server<br/>pages and actions]
-    C[Every morning at 8] --> S
+  subgraph V["Vercel, Frankfurt"]
+    P["Proxy<br/>session and security policy"] --> S["Next.js server<br/>pages and actions"]
+    C["Every morning at 8"] --> S
   end
-  subgraph Supabase, Frankfurt
-    A[Login]
-    D[(Postgres<br/>rules and sums)]
-    F[(Private files)]
+  subgraph DB["Supabase, Frankfurt"]
+    A["Login"]
+    D[("Postgres<br/>rules and sums")]
+    F[("Private files")]
   end
-  UI -->|cookie that scripts cannot read| P
-  S -->|as the signed-in person| D
+  UI -->|"cookie that scripts cannot read"| P
+  S -->|"as the signed-in person"| D
   S --> A
   S --> F
-  S -->|bills, receipts, reminders| M[Email]
-  S -->|notices| N[Phones that said yes]
+  S -->|"bills, receipts, reminders"| M["Email"]
+  S -->|"notices"| N["Phones that said yes"]
 ```
 
 Four decisions explain most of the code:
@@ -60,16 +85,24 @@ Four decisions explain most of the code:
 ## Folders
 
 ```
-src/app/(door)       sign in, sign up, forgotten password
-src/app/(app)        the app, one folder for each page
-src/app/p            a bill or receipt, opened from its private link, and the PDF
-src/app/api          readings from the phone, and the morning job
-src/actions          everything that changes something: door, account, homes, tenants, money
-src/lib              session, database, reports, Excel files, email, push, PDF, M-Pesa messages
-src/ui               the map, the door, meters, charts, sheets, forms
-src/proxy.ts         runs before every page: session and security policy
+src/
+  app/
+    welcome          the first page for strangers
+    (door)/          sign in, sign up, forgotten password
+    (app)/           the app, one folder for each page
+      home/[id]/     one home: its tenant, meters, bills, and report/ as a page, PDF and Excel file
+      pay/           send a payment, and the thank-you
+    p/               a bill or receipt, opened from its private link, and the PDF
+    api/             readings from the phone, and the morning job
+  actions/           everything that changes something: door, account, homes, tenants, money
+  lib/               session, database, sums, house numbers, reports, PDF, Excel, email, push
+  ui/                what pages are made of: the building, the money card, search, charts, forms
+  styles/            one file for each part of the look. Colours, light and dark, are in base.css
+  proxy.ts           runs before every page: session and security policy
 supabase/migrations  the database: tables, rules, functions
-tests                see below
+tests/               see below
+docs/                how it works inside, and the pictures on this page
+public/img           the houses, by day and by night
 ```
 
 ## Run it on your computer
@@ -111,7 +144,7 @@ The last five use a real Postgres 16 and PostgREST on your own computer. Build f
 
 ```bash
 POSTGREST=/path/to/postgrest bash tests/up.sh
-curl -X POST --data-binary @tests/seed.sql http://localhost:3099/test/do   # a sample landlord, not for test:app
+curl -X POST --data-binary @tests/seed.sql http://localhost:3099/test/do   # a sample landlord, not for test:app and test:rules
 ```
 
 Login, mail and push services are stand-ins in `tests/stack.mjs` and `tests/mail.mjs`. No test touches live data.
@@ -120,7 +153,7 @@ Login, mail and push services are stand-ins in `tests/stack.mjs` and `tests/mail
 
 1. `npm run check && npm test && npm run build`
 2. New database changes: a new file in `supabase/migrations`, never a change to one that is live
-3. Deploy to Vercel. Region and morning job are in `vercel.json`
+3. Open a pull request. When the check is green, merge it: Vercel puts `main` live by itself. Region and morning job are in `vercel.json`
 
 ## Licence
 

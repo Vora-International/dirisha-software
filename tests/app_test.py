@@ -13,6 +13,9 @@ with app() as B:
     peter.go('/')
     T('a stranger is not let in', '/sign-in' in g.url or '/welcome' in g.url, g.url)
     peter.go('/welcome').fits('welcome')
+    T('strangers are led to early access', g.locator('a[href$="/contact"]').count() >= 1 and g.locator('a[href="/sign-up"]').count() == 0)
+    peter.go('/sign-in')
+    T('also from the login', g.locator('a.early').get_attribute('href').endswith('/contact'))
     peter.go('/sign-in').fill(email='peter@test.ke', password='wrong-password').press('Sign in').say('not right')
     T('a wrong login keeps the email', g.input_value('[name=email]') == 'peter@test.ke')
     peter.go('/sign-up').fill(email='Peter@Test.ke', password='short', agree=True)
@@ -200,7 +203,7 @@ with app() as B:
     mercy.say('Home B2, Jacaranda Court')
     mercy.press('Yes, open my home')
     t.wait_for_url(APP + '/')
-    mercy.say('Hello, Mercy')
+    mercy.say(', Mercy')  # the greeting goes by the clock
     due = 18500 + (481 - 475) * 150 + (1941 - 1899) * 28 + 300
     T('she sees what she owes', f'{due:,}' in mercy.text(), mercy.text()[:400])
     for path in ('/', '/bills', '/bills?k=receipts', '/bills?k=reminders', '/pay', '/issues', '/my-home', '/settings', '/notices'):
@@ -215,11 +218,12 @@ with app() as B:
     t.locator('textarea').fill(f'TLK9B2M5RT Confirmed. Ksh15,000.00 sent to till 999888 on {today} at 9:12 PM.')
     mercy.say('Careful: this went to 999888')
     t.locator('textarea').fill(f'TLK9B2M5RT Confirmed. Ksh15,000.00 sent to till 654321 on {today} at 9:12 PM.')
-    T('the message fills in her form', t.input_value('[name=amount]') == '15000' and t.input_value('[name=reference]') == 'TLK9B2M5RT')
+    T('the message fills in her form', t.input_value('[name=amount]') == '15,000' and t.input_value('[name=reference]') == 'TLK9B2M5RT')
     mercy.put('file', PHOTO)
     t.wait_for_timeout(400)
     mercy.press('Send the proof').say('You get a receipt when it is confirmed')
     T('nothing counts before the landlord confirms', one('select count(*)::int from public.payments') == 2)
+    T('she is thanked, and told what is left', 'Asante, Mercy' in mercy.text() and f'{due - 15000:,}' in t.locator('.thanks').inner_text(), mercy.text()[-400:])
     T('the landlord gets a notice and an email', until(lambda: any('15,000' in m['subject'] + m['text'] for m in mails('peter@test.ke'))), [m['subject'] for m in mails('peter@test.ke')])
     peter.go('/todo').fits('to do')
     T('proof with its screenshot', g.locator('img.thumb').count() == 1 and until(lambda: g.locator('img.thumb').evaluate('e => e.naturalWidth') > 0))
@@ -227,9 +231,18 @@ with app() as B:
     T('it is a payment now, with a receipt', until(lambda: one("select amount::int from public.payments where reference = 'TLK9B2M5RT'") == 15000))
     T('the receipt reaches her', until(lambda: any('eceipt' in m['subject'] for m in mails('b2@test.ke'))), [m['subject'] for m in mails('b2@test.ke')])
     mercy.go('/')
+    T('a part came in: the card says so', t.locator('.due.part').count() == 1 and '15,000 paid' in t.locator('.due').inner_text(), t.locator('.due').inner_text())
+    T('no red letter in the first weeks', t.locator('.letter').count() == 0)
+    do("update public.bills set due_on = private.today() - 22")
+    mercy.go('/').say('22 days late')
+    mercy.say('Your tenancy may be cancelled')
+    mercy.fits('red letter')
+    do("update public.bills set due_on = private.today() - 21")
+    mercy.go('/')
+    T('the letter waits for three full weeks', t.locator('.letter').count() == 0 and '21 days late' not in mercy.text())
     T('she owes the rest', f'{due - 15000:,}' in mercy.text())
     mercy.go('/pay').press('1 year ahead')
-    T('a year ahead is worked out', t.input_value('[name=amount]') == str(due - 15000 + 12 * 18500), t.input_value('[name=amount]'))
+    T('a year ahead is worked out', t.input_value('[name=amount]') == f'{due - 15000 + 12 * 18500:,}', t.input_value('[name=amount]'))
     mercy.fill(reference='TLK9B2M5XX').press('Send the proof').say('You get a receipt')
     peter.go('/todo').sheet('Not received', 'Tell the tenant', why='It is not on my phone yet')
     T('a refused proof is no payment', until(lambda: one("select state from public.proofs where reference = 'TLK9B2M5XX'") == 'no') and one('select count(*)::int from public.payments') == 3)
@@ -393,6 +406,17 @@ with app() as B:
     laptop.sheet('Remove', 'Remove the chart')
     T('and removed again', until(lambda: one('select count(*)::int from public.charts') == 0))
 
+    # ───────────── one tenant as a file ─────────────
+    laptop.go(f'/home/{H["A1"]}/report').say('Every month')
+    laptop.fits('report of one tenant')
+    T('billed and paid agree', laptop.text().count('22,390') >= 3, laptop.text()[:400])
+    for as_, head in (('pdf', b'%PDF-'), ('xlsx', b'PK')):
+        got = laptop.get(f'/home/{H["A1"]}/report/file?as={as_}')
+        T(f'the {as_} carries the name and the home', got.body()[: len(head)] == head and 'Grace Wanjiku A1 Report' in got.headers['content-disposition'], got.headers.get('content-disposition'))
+    for who, name in ((joseph, 'the caretaker'), (mercy, 'a tenant'), (paper, 'a stranger')):
+        got = who.get(f'/home/{H["A1"]}/report/file?as=pdf')
+        T(f'{name} gets no report', got.body()[:5] != b'%PDF-' and 'Grace' not in got.headers.get('content-disposition', ''), (got.status, got.url))
+
     # ───────────── the caretaker and money, everywhere ─────────────
     for path in ('/', '/properties', f'/properties/{B1}', f'/home/{H["A1"]}', f'/home/{H["A3"]}', '/readings', '/issues', '/notices', '/settings'):
         joseph.go(path).fits('caretaker ' + path)
@@ -414,6 +438,7 @@ with app() as B:
     for path in (f'/properties/{B1}', f'/properties/{B1}/edit', f'/home/{H["A1"]}', f'/bills/{bills["A1"]["id"]}', f'/receipts/{receipt}', f'/readings?b={B1}', f'/tenants/new?b={B1}', f'/reports?b={B1}'):
         rival.go(path)
         T('nothing for the rival on ' + path, not any(n in r.content().replace('placeholder="Jacaranda Court"', '') for n in (*others, 'Mercy Ach', 'Jacaranda Court')), (r.url, rival.text()[:200]))
+    T('no report of a tenant for the rival', rival.get(f'/home/{H["A1"]}/report/file?as=pdf').status == 404 and rival.get(f'/home/{H["A1"]}/report').status == 404)
     T('no file, no photo', rival.get('/file?p=' + paths['Copy of the ID']).status == 404 and rival.get('/photo/' + photo).status == 404)
     T('no climbing out of the folder', all(rival.get('/file?p=' + x).status == 404 for x in ('../../etc/passwd', paths['Copy of the ID'] + '/../x', '%00', '')))
     send = lambda who, **k: who.g.request.post(APP + '/api/readings', multipart=dict(data=json.dumps(dict(building=B1, period=MONTH, rows=[dict(unit_id=H['B4'], kind='water', value='1')]))), **k)

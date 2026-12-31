@@ -1,0 +1,228 @@
+/* ── rows ── */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+  min-height: 58px;
+}
+.card > .row:first-child,
+.card > h2 + .row,
+.rows > .row:first-child {
+  border-top: 0;
+}
+.card > .row:first-child {
+  padding-top: 2px;
+}
+.card > .row:last-child {
+  padding-bottom: 2px;
+}
+.row > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row small,
+.row strong {
+  display: block;
+}
+.row strong {
+  font-weight: 500;
+}
+.row > b {
+  font-weight: 500;
+  text-align: right;
+}
+.row > b small {
+  font-weight: 400;
+}
+.row > .ico:last-child {
+  width: 19px;
+  color: var(--mut);
+  margin-right: -5px;
+}
+.row.gone,
+.row.gone :is(strong, b, small) {
+  color: var(--mut);
+}
+.row.gone b {
+  text-decoration: line-through;
+}
+.pic {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: var(--bg);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9px;
+  padding: 3px 9px;
+  font-size: 13.5px;
+  font-weight: 500;
+  background: var(--soft);
+  white-space: nowrap;
+}
+.tag.paid,
+.tag.done {
+  background: var(--okb);
+  color: var(--ok);
+}
+.tag.part {
+  background: var(--partb);
+  color: var(--part);
+}
+.tag.due {
+  background: var(--lateb);
+  color: var(--redtx);
+}
+.tag.late,
+.tag.sent {
+  background: var(--lateb);
+  color: var(--late);
+}
+/* The plate of a home: its name, and what kind of home it is */
+.plate {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-width: 58px;
+  min-height: 48px;
+  padding: 5px 9px 6px;
+  border-radius: 12px;
+  background: var(--bg);
+  line-height: 1.12;
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: -0.03em;
+  flex: none;
+}
+.plate small {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.chips {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  margin: 0 -18px 14px;
+  padding: 3px 18px;
+  scrollbar-width: none;
+}
+.chips::-webkit-scrollbar {
+  display: none;
+}
+.chips > * {
+  white-space: nowrap;
+  padding: 10px 15px;
+  border-radius: 14px;
+  background: var(--card);
+  font-size: 15px;
+  text-decoration: none;
+}
+.chips [aria-pressed='true'],
+.chips [aria-current] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  background: var(--bg);
+  border-radius: 16px;
+  padding: 4px;
+}
+.app > .seg,
+.seg.on-bg {
+  background: var(--soft);
+  margin-bottom: 12px;
+}
+.seg > * {
+  text-align: center;
+  padding: 10px 8px;
+  border-radius: 13px;
+  font-size: 15px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.seg [aria-pressed='true'],
+.seg [aria-current] {
+  background: var(--card);
+  font-weight: 500;
+  box-shadow: 0 1px 4px #0002;
+}
+.dark .seg [aria-pressed='true'],
+.dark .seg [aria-current] {
+  background: #39424a;
+}
+@media (prefers-color-scheme: dark) {
+  .auto .seg [aria-pressed='true'],
+  .auto .seg [aria-current] {
+    background: #39424a;
+  }
+}
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.facts > div:first-child {
+  border: 0;
+}
+.facts dt {
+  color: var(--mut);
+}
+.facts dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.steps {
+  list-style: none;
+  padding: 0;
+}
+.steps li {
+  display: flex;
+  gap: 13px;
+  padding: 0 0 18px;
+  position: relative;
+}
+.steps li::before {
+  content: '';
+  width: 20px;
+  height: 24px;
+  border: 3px solid var(--grey);
+  border-radius: 4px;
+  flex: none;
+  background: var(--card);
+  z-index: 1;
+}
+.steps li.d::before {
+  background: var(--lamp);
+  border-color: var(--ink);
+}
+.steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 22px;
+  bottom: 0;
+  width: 2px;
+  background: var(--line);
+}
+.steps li:last-child {
+  padding-bottom: 0;
+}

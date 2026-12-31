@@ -1,0 +1,88 @@
+/* ── a thank you after paying ── */
+.thanks {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  margin: 0 !important;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 22px calc(26px + env(safe-area-inset-bottom));
+  background: #14704b;
+  color: #fff;
+  text-align: center;
+  overflow: auto;
+}
+.thanks.some {
+  background: #ffc02e;
+  color: #16191d;
+}
+.thanks > div {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+}
+.thanks i {
+  width: 92px;
+  height: 92px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 28px;
+  border-radius: 50%;
+  background: #fff;
+  color: #14704b;
+  animation: arrive 0.5s var(--ease);
+}
+.thanks.some i {
+  background: #16191d;
+  color: #ffc02e;
+}
+.thanks svg {
+  width: 46px;
+  height: 46px;
+}
+@keyframes arrive {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+.thanks h2 {
+  font-size: 36px;
+  font-weight: 600;
+}
+.thanks p {
+  max-width: 21em;
+  margin-top: 10px;
+  color: inherit;
+  font-size: 18px;
+}
+.thanks .num {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.thanks .btn {
+  flex: none;
+  background: #fff;
+  color: #16191d;
+  font-weight: 600;
+}
+.thanks.some .btn {
+  background: #16191d;
+  color: #fff;
+}
+@media (min-width: 760px) {
+  .thanks {
+    inset: auto;
+    top: 50%;
+    left: 50%;
+    width: 460px;
+    min-height: 560px;
+    max-height: calc(100dvh - 40px);
+    padding: 40px 34px 30px;
+    border-radius: 36px;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 0 100vmax #0a0d1499;
+  }
+}

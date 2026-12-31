@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { floorName, firstOn, labels, type Naming } from '@/lib/naming';
 import { KIND, SIZE, type Building, type Kind, type Size } from '@/lib/types';
 import { Area, Check, Choice, Field, Money } from './kit';
 
@@ -34,13 +35,24 @@ export function Plan() {
   const [kind, setKind] = useState<Kind>('apartments'),
     [floors, setFloors] = useState('3'),
     [each, setEach] = useState('4'),
-    [sizes, setSizes] = useState<Size[]>(['1br', '1br', '2br', '2br']);
+    [sizes, setSizes] = useState<Size[]>(['1br', '1br', '2br', '2br']),
+    [picked, setPicked] = useState<Naming | ''>(''),
+    [typed, setTyped] = useState<string[]>([]);
   const tall = kind === 'apartments' || kind === 'flats',
     n = kind === 'house' ? 1 : Math.min(60, Math.max(0, Math.floor(Number(each)) || 0)),
     now = Array.from({ length: n }, (_, i) => sizes[i] ?? sizes.at(-1) ?? '1br'),
     used = (Object.keys(SIZE) as Size[]).filter((s) => now.includes(s)),
-    label = (i: number) =>
-      kind === 'house' ? 'The house' : kind === 'flats' ? String(101 + i) : tall ? `A${i + 1}` : String(i + 1);
+    high = tall ? Math.min(40, Math.max(1, Math.floor(Number(floors)) || 1)) : 1,
+    how: Naming = picked || (kind === 'flats' ? 'numbers' : 'letters'),
+    all = kind === 'house' ? ['The house'] : labels(how, high, Math.max(1, n), typed),
+    word = now.every((s) => s === 'single')
+      ? 'Rooms'
+      : now.every((s) => s === 'studio')
+        ? 'Bedsitters'
+        : now.every((s) => s === 'shop')
+          ? 'Shops'
+          : 'Units',
+    label = (i: number) => all[i] ?? '';
   return (
     <>
       <KindPick onPick={setKind} />
@@ -50,7 +62,7 @@ export function Plan() {
         <div className="pair">
           {tall ? (
             <Field
-              label="Floors with homes"
+              label="Floors"
               name="floors"
               type="number"
               min={1}
@@ -61,7 +73,7 @@ export function Plan() {
             />
           ) : null}
           <Field
-            label={tall ? 'Homes on each floor' : 'How many homes?'}
+            label={tall ? `${word} on each floor` : 'How many units?'}
             name="each"
             type="number"
             min={1}
@@ -74,11 +86,57 @@ export function Plan() {
       )}
       {tall ? null : <input type="hidden" name="floors" value="1" />}
       <input type="hidden" name="sizes" value={now.join(',')} />
-      <h2 className="gap">What kind of homes?</h2>
+      {kind === 'house' ? null : (
+        <>
+          <p className="note on">
+            {high * n} {high * n === 1 ? 'unit' : 'units'} in all
+          </p>
+          <h2 className="gap">House numbers</h2>
+          <input type="hidden" name="naming" value={how} />
+          <input type="hidden" name="first" value={JSON.stringify(typed)} />
+          <div className="seg on-bg" role="group" aria-label="House numbers">
+            {(
+              [
+                ['letters', tall && high > 1 ? 'A1, A2, B1' : '1, 2, 3'],
+                ['numbers', '101, 102, 201'],
+                ['own', 'My own'],
+              ] as const
+            ).map(([id, name]) => (
+              <button key={id} type="button" aria-pressed={how === id} onClick={() => setPicked(id)}>
+                {name}
+              </button>
+            ))}
+          </div>
+          {how === 'own' ? (
+            <div className="card own">
+              <p>Type the first one on each floor, any style. We count on from there.</p>
+              {Array.from({ length: high }, (_, f) => (
+                <label key={f}>
+                  <span>{tall ? floorName(f) : 'First one'}</span>
+                  <input
+                    value={typed[f] ?? ''}
+                    placeholder={firstOn(f, typed, Math.max(1, n))}
+                    maxLength={14}
+                    autoComplete="off"
+                    aria-label={`First number, ${tall ? floorName(f) : 'first unit'}`}
+                    onChange={(e) => {
+                      const next = Array.from({ length: Math.max(typed.length, f + 1) }, (_, k) => typed[k] ?? '');
+                      next[f] = e.target.value;
+                      setTyped(next);
+                    }}
+                  />
+                  <small>{n > 1 ? `to ${all[(f + 1) * n - 1] ?? ''}` : ''}</small>
+                </label>
+              ))}
+            </div>
+          ) : null}
+        </>
+      )}
+      <h2 className="gap">What kind of units?</h2>
       <p>
         {tall
-          ? 'Choose for one floor. The other floors get the same, and you can change any home later.'
-          : 'You can change any home later.'}
+          ? 'Choose for one floor. The other floors get the same, and you can change any unit later.'
+          : 'You can change any unit later.'}
       </p>
       <div className="plan">
         {now.map((s, i) => (

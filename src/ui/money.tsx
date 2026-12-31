@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { MONTHS, num } from '@/lib/format';
 import type { Chart as C } from '@/lib/report';
 import { Chart } from './chart';
-import { Split } from './plate';
 
 /** The rolling number. Each digit is a small wheel, turned by the ones to its right, like on a meter */
 function roll(e: HTMLElement, v: number, max: number) {
@@ -199,7 +198,6 @@ export function Money({
           </div>
         </div>
       )}
-      <Split got={got} not={not} late={late} />
       <span className="tri3">
         <span>
           <small>Collected</small>

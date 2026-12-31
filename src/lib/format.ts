@@ -42,6 +42,29 @@ export const moment = (iso: string) =>
     minute: '2-digit',
   }).format(new Date(iso));
 
+/** Whole days between a date and today, both in Nairobi */
+export const daysSince = (iso: string, now = today()) =>
+  Math.round((Date.parse(now) - Date.parse(iso.slice(0, 10))) / 864e5);
+/** Good morning, by the clock in Nairobi. On the first of January it is Happy New Year */
+export const hello = (at = new Date()) => {
+  const [d, h] = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Nairobi',
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    hour12: false,
+  })
+    .format(at)
+    .split(', ');
+  return d === '01/01'
+    ? 'Happy New Year'
+    : Number(h) < 12
+      ? 'Good morning'
+      : Number(h) < 17
+        ? 'Good afternoon'
+        : 'Good evening';
+};
+
 /** Months travel in addresses as 2027-01 */
 export const month = (v?: string | null) => (v && /^20\d\d-(0[1-9]|1[0-2])$/.test(v) ? v : today().slice(0, 7));
 export const monthName = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;

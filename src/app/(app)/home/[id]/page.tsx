@@ -21,6 +21,8 @@ import { SIZE, type Size } from '@/lib/types';
 import { AddFile } from '@/ui/add-file';
 import { Bar } from '@/ui/bar';
 import { Chart } from '@/ui/chart';
+import { Acts } from '@/ui/acts';
+import { Due, type Tone } from '@/ui/due';
 import { Issue } from '@/ui/issue';
 import { Check, Choice, Field, Form, Go, Money, Row, Sheet } from '@/ui/kit';
 import { Meter } from '@/ui/meter';
@@ -270,7 +272,9 @@ export default async function Home({ params }: PageProps<'/home/[id]'>) {
     bill = bills.at(-1),
     m = month(),
     paid = t && bill ? Number(bill.total) - Math.max(0, Math.min(Number(bill.total), owed)) : 0,
-    wifi = Number(u.buildings.wifi_price) > 0;
+    wifi = Number(u.buildings.wifi_price) > 0,
+    late = now.state === 'late',
+    tone: Tone = owed <= 0 ? (bill ? 'ok' : 'soon') : paid > 0 ? 'part' : late ? 'red' : 'soon';
   const line = (name: string, n: number, sub?: string) =>
     Number(n) ? <Row title={name} sub={sub} end={num(n)} /> : null;
   const fields = (x?: Tenancy) => (
@@ -307,6 +311,41 @@ export default async function Home({ params }: PageProps<'/home/[id]'>) {
         <div>
           {t ? (
             <>
+              <Due
+                tone={tone}
+                top={
+                  owed < 0
+                    ? 'Paid ahead'
+                    : tone === 'part'
+                      ? 'Left to pay'
+                      : bill
+                        ? `${monthName(bill.period).split(' ')[0]} rent`
+                        : 'Rent'
+                }
+                amount={num(owed ? Math.abs(owed) : bill ? bill.total : t.rent)}
+                pill={
+                  owed > 0
+                    ? tone === 'part'
+                      ? `${num(paid)} paid`
+                      : late
+                        ? 'Late'
+                        : 'Not yet'
+                    : bill
+                      ? 'Paid'
+                      : 'No bill yet'
+                }
+              >
+                <Go href={`/payments/new?t=${t.id}`} icon="plus">
+                  Add payment
+                </Go>
+              </Due>
+              <Acts
+                list={[
+                  t.phone ? { name: 'Call', icon: 'phone', href: `tel:${t.phone.replace(/[^\d+]/g, '')}` } : null,
+                  t.phone ? { name: 'WhatsApp', icon: 'mail', href: `https://wa.me/${wa(t.phone)}` } : null,
+                  { name: 'Report', icon: 'save', href: `/home/${id}/report` },
+                ]}
+              />
               <section className="card">
                 <div className="bh">
                   <i className="rb face">{initials(t.name)}</i>
@@ -353,11 +392,6 @@ export default async function Home({ params }: PageProps<'/home/[id]'>) {
                       {fields(t)}
                     </Form>
                   </Sheet>
-                  {t.phone ? (
-                    <Go href={`https://wa.me/${wa(t.phone)}`} kind="quiet" icon="phone" out>
-                      WhatsApp
-                    </Go>
-                  ) : null}
                 </div>
                 {!t.user_id && t.email ? (
                   <div className="btns noprint">
@@ -368,19 +402,7 @@ export default async function Home({ params }: PageProps<'/home/[id]'>) {
                 ) : null}
               </section>
               <section className="card">
-                <small>
-                  {owed > 0
-                    ? 'Still to pay'
-                    : owed < 0
-                      ? 'Paid ahead'
-                      : bill
-                        ? `${monthName(bill.period)} is paid`
-                        : 'No bill yet'}
-                </small>
-                <p className="big num gap">
-                  <sup>KSh</sup>
-                  {num(owed ? Math.abs(owed) : bill ? bill.total : 0)}
-                </p>
+                <h2>{bill ? `Bill for ${monthName(bill.period)}` : 'No bill yet'}</h2>
                 {bill ? (
                   <>
                     {line('Rent', bill.rent, monthName(bill.period))}
@@ -402,12 +424,7 @@ export default async function Home({ params }: PageProps<'/home/[id]'>) {
                     On the next bill: {t.next_name}, {kes(t.next_amount)}
                   </p>
                 ) : null}
-                <div className="btns noprint">
-                  <Go href={`/payments/new?t=${t.id}`} icon="plus">
-                    Add payment
-                  </Go>
-                  {owed > 0 ? <Remind ids={[t.id]} label="Remind" /> : null}
-                </div>
+                <div className="btns noprint">{owed > 0 ? <Remind ids={[t.id]} label="Remind" /> : null}</div>
                 <div className="btns noprint">
                   {bill?.period.startsWith(m) ? null : (
                     <Form action={makeBills} kind="quiet" label={`Make the ${monthName(m).split(' ')[0]} bill`}>

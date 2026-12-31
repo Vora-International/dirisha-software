@@ -3,23 +3,16 @@ import { removeChart } from '@/actions/money';
 import { check } from '@/lib/act';
 import { books, latest } from '@/lib/books';
 import { db } from '@/lib/db';
-import { monthName, num, step, today } from '@/lib/format';
+import { hello, monthName, num, step, today } from '@/lib/format';
 import { explore, monthly, split, sum, unusual, view, type Spec } from '@/lib/report';
 import { buildings, homes, me, todo } from '@/lib/session';
 import { ISSUE, KIND, type Building, type HomeNow } from '@/lib/types';
 import { Bar } from '@/ui/bar';
+import { Front } from '@/ui/front';
 import { Go, Row } from '@/ui/kit';
 import { Money } from '@/ui/money';
-import { Split } from '@/ui/plate';
 import { SavedChart } from '@/ui/saved-chart';
-import { homeRow } from '@/ui/home-row';
 
-const hello = () => {
-  const h = Number(
-    new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Nairobi', hour: '2-digit', hour12: false }).format(new Date()),
-  );
-  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-};
 const whole = (n: number) => num(Math.round(n));
 const many = (n: number, one: string, more = one + 's') => `${n} ${n === 1 ? one : more}`;
 export const PropertyCard = ({ b, l }: { b: Building; l: HomeNow[] }) => {
@@ -43,7 +36,6 @@ export const PropertyCard = ({ b, l }: { b: Building; l: HomeNow[] }) => {
           </small>
         </span>
       </span>
-      <Split got={got} not={owed - late} late={late} />
       <span className="tri3">
         <span>
           <small>Collected</small>
@@ -116,7 +108,7 @@ export async function LandlordHome() {
       ),
     ]);
   }
-  const owing = l.filter((h) => (h.owed ?? 0) > 0).sort((a, b) => (b.late ?? 0) - (a.late ?? 0) || b.owed! - a.owed!),
+  const owe = l.filter((h) => (h.owed ?? 0) > 0).length,
     odd = unusual(six).slice(0, 4),
     open = t.issues.filter((i) => i.state !== 'done'),
     noBill = l.filter(
@@ -125,137 +117,138 @@ export async function LandlordHome() {
     lived = l.filter((h) => h.tenant).length;
   return (
     <>
-      <Bar title={`${hello()}, ${first}`} sub={monthName(month)} />
-      <div className="dash">
-        <div className="d4">
-          <Money
-            month={monthName(month)}
-            billed={s.billed}
-            got={s.got}
-            not={s.not}
-            late={s.late}
-            days={days}
-            six={monthly(six)}
-          />
+      <Bar
+        title={`${hello()}, ${first}`}
+        sub={
+          !lived
+            ? monthName(month)
+            : owe
+              ? owe === 1
+                ? 'Only one home is left to pay'
+                : `${owe} homes are left to pay`
+              : 'Everyone has paid'
+        }
+      />
+      <Front places={all.map((b) => ({ id: b.id, name: b.name, kind: b.kind }))} homes={l}>
+        <div className="dash">
+          <div className="d4">
+            <Money
+              month={monthName(month)}
+              billed={s.billed}
+              got={s.got}
+              not={s.not}
+              late={s.late}
+              days={days}
+              six={monthly(six)}
+            />
+          </div>
+          <section className="d2">
+            <div className="head">
+              <h2>To do</h2>
+              <Link href="/todo">See all</Link>
+            </div>
+            <div className="card">
+              {t.proofs.length ? (
+                <Row
+                  href="/todo"
+                  icon="money"
+                  title={many(t.proofs.length, 'payment') + ' to confirm'}
+                  sub="Tenants sent proof"
+                />
+              ) : null}
+              {t.moves.length ? (
+                <Row
+                  href="/todo"
+                  icon="out"
+                  title={many(t.moves.length, 'tenant') + ' moving out'}
+                  sub="Deposit to agree"
+                />
+              ) : null}
+              {open.length ? (
+                <Row
+                  href="/issues"
+                  icon="warn"
+                  title={many(open.length, 'repair') + ' open'}
+                  sub={`${ISSUE[open[0].kind]}: ${open[0].body.slice(0, 60)}`}
+                />
+              ) : null}
+              {noBill.length ? (
+                <Row
+                  href={all.length === 1 ? `/properties/${all[0].id}` : '/properties'}
+                  icon="file"
+                  title={many(noBill.length, 'home') + ' to bill'}
+                  sub={`For ${monthName(month < now ? now : month)}`}
+                />
+              ) : null}
+              {!lived ? (
+                <Row href="/tenants/new" icon="user" title="Add your tenants" sub="All homes on one page" />
+              ) : null}
+              {t.proofs.length || t.moves.length || open.length || noBill.length || !lived ? null : (
+                <p className="none">Nothing waits for you.</p>
+              )}
+            </div>
+          </section>
+          <div className="d6 kpis">
+            <Link href="/reports?r=owe">
+              <small>Not yet</small>
+              <strong className={'num ' + (s.not ? 'redt' : '')}>{whole(s.not)}</strong>
+              <small>{many(l.filter((h) => h.state === 'due' || h.state === 'part').length, 'home')}</small>
+            </Link>
+            <Link href="/reports?r=owe">
+              <small>Late</small>
+              <strong className={'num ' + (s.late ? 'red' : '')}>{whole(sum(l, (h) => h.late ?? 0))}</strong>
+              <small>{many(l.filter((h) => h.state === 'late').length, 'home')}</small>
+            </Link>
+            <Link href="/reports?r=homes">
+              <small>Homes lived in</small>
+              <strong className="num">
+                {lived} of {l.length}
+              </strong>
+              <small>{l.length - lived ? `${l.length - lived} empty` : 'All taken'}</small>
+            </Link>
+            <Link href="/reports?r=cost">
+              <small>Left after costs</small>
+              <strong className="num">{whole(s.got - s.costs)}</strong>
+              <small>{whole(s.costs)} in costs</small>
+            </Link>
+          </div>
+          {saved.map((c) => (
+            <div className="d3" key={c.id}>
+              <SavedChart card={{ ...explore(six, c.spec), title: c.name }} id={c.id} remove={removeChart} />
+            </div>
+          ))}
+          <section className="d6">
+            <div className="head">
+              <h2>Properties</h2>
+              <Link href="/properties">See all</Link>
+            </div>
+            <div className="tiles">
+              {all.slice(0, 3).map((b) => (
+                <PropertyCard key={b.id} b={b} l={l.filter((h) => h.building === b.id)} />
+              ))}
+            </div>
+          </section>
+          <section className="d6">
+            <div className="head">
+              <h2>Using more than usual</h2>
+              <Link href="/reports?r=use">See all</Link>
+            </div>
+            <div className="card">
+              {odd.map((o) => (
+                <Row
+                  key={o.u + o.kind}
+                  href={`/home/${o.u}`}
+                  icon={o.kind === 'Water' ? 'drop' : 'bolt'}
+                  title={`Home ${six.unit(o.u).label}, ${o.kind.toLowerCase()}`}
+                  sub={`${num(o.now)} units, usually ${num(o.usual)}`}
+                  end={<span className="tag late">+{o.more}%</span>}
+                />
+              ))}
+              {odd.length ? null : <p className="none">All homes are as usual.</p>}
+            </div>
+          </section>
         </div>
-        <section className="d2">
-          <div className="head">
-            <h2>To do</h2>
-            <Link href="/todo">See all</Link>
-          </div>
-          <div className="card">
-            {t.proofs.length ? (
-              <Row
-                href="/todo"
-                icon="money"
-                title={many(t.proofs.length, 'payment') + ' to confirm'}
-                sub="Tenants sent proof"
-              />
-            ) : null}
-            {t.moves.length ? (
-              <Row
-                href="/todo"
-                icon="out"
-                title={many(t.moves.length, 'tenant') + ' moving out'}
-                sub="Deposit to agree"
-              />
-            ) : null}
-            {open.length ? (
-              <Row
-                href="/issues"
-                icon="warn"
-                title={many(open.length, 'repair') + ' open'}
-                sub={`${ISSUE[open[0].kind]}: ${open[0].body.slice(0, 60)}`}
-              />
-            ) : null}
-            {noBill.length ? (
-              <Row
-                href={all.length === 1 ? `/properties/${all[0].id}` : '/properties'}
-                icon="file"
-                title={many(noBill.length, 'home') + ' to bill'}
-                sub={`For ${monthName(month < now ? now : month)}`}
-              />
-            ) : null}
-            {!lived ? (
-              <Row href="/tenants/new" icon="user" title="Add your tenants" sub="All homes on one page" />
-            ) : null}
-            {t.proofs.length || t.moves.length || open.length || noBill.length || !lived ? null : (
-              <p className="none">Nothing waits for you.</p>
-            )}
-          </div>
-        </section>
-        <div className="d6 kpis">
-          <Link href="/reports?r=owe">
-            <small>Not yet</small>
-            <strong className={'num ' + (s.not ? 'redt' : '')}>{whole(s.not)}</strong>
-            <small>{many(l.filter((h) => h.state === 'due' || h.state === 'part').length, 'home')}</small>
-          </Link>
-          <Link href="/reports?r=owe">
-            <small>Late</small>
-            <strong className={'num ' + (s.late ? 'red' : '')}>{whole(sum(l, (h) => h.late ?? 0))}</strong>
-            <small>{many(l.filter((h) => h.state === 'late').length, 'home')}</small>
-          </Link>
-          <Link href="/reports?r=homes">
-            <small>Homes lived in</small>
-            <strong className="num">
-              {lived} of {l.length}
-            </strong>
-            <small>{l.length - lived ? `${l.length - lived} empty` : 'All taken'}</small>
-          </Link>
-          <Link href="/reports?r=cost">
-            <small>Left after costs</small>
-            <strong className="num">{whole(s.got - s.costs)}</strong>
-            <small>{whole(s.costs)} in costs</small>
-          </Link>
-        </div>
-        {saved.map((c) => (
-          <div className="d3" key={c.id}>
-            <SavedChart card={{ ...explore(six, c.spec), title: c.name }} id={c.id} remove={removeChart} />
-          </div>
-        ))}
-        <section className="d6">
-          <div className="head">
-            <h2>Properties</h2>
-            <Link href="/properties">See all</Link>
-          </div>
-          <div className="tiles">
-            {all.slice(0, 3).map((b) => (
-              <PropertyCard key={b.id} b={b} l={l.filter((h) => h.building === b.id)} />
-            ))}
-          </div>
-        </section>
-        <section className="d3">
-          <div className="head">
-            <h2>Follow up first</h2>
-            <Link href="/reports?r=owe">See all</Link>
-          </div>
-          <div className="card">
-            {owing
-              .slice(0, 5)
-              .map((h) => homeRow(h, true, all.length > 1 ? all.find((b) => b.id === h.building)?.name : undefined))}
-            {owing.length ? null : <p className="none">Nobody owes you anything.</p>}
-          </div>
-        </section>
-        <section className="d3">
-          <div className="head">
-            <h2>Using more than usual</h2>
-            <Link href="/reports?r=use">See all</Link>
-          </div>
-          <div className="card">
-            {odd.map((o) => (
-              <Row
-                key={o.u + o.kind}
-                href={`/home/${o.u}`}
-                icon={o.kind === 'Water' ? 'drop' : 'bolt'}
-                title={`Home ${six.unit(o.u).label}, ${o.kind.toLowerCase()}`}
-                sub={`${num(o.now)} units, usually ${num(o.usual)}`}
-                end={<span className="tag late">+{o.more}%</span>}
-              />
-            ))}
-            {odd.length ? null : <p className="none">All homes are as usual.</p>}
-          </div>
-        </section>
-      </div>
+      </Front>
     </>
   );
 }

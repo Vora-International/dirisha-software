@@ -1,0 +1,121 @@
+/* ── meters: the real dials, showing the real number ── */
+.mt {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  container-type: inline-size;
+  background: #cdb795;
+  width: 100%;
+  aspect-ratio: 520/411;
+}
+.mt img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.roll {
+  position: absolute;
+  left: 36.1%;
+  top: 36.9%;
+  width: 28.8%;
+  height: 10.6%;
+  display: flex;
+  gap: 0.35cqw;
+  background: #080808;
+  border-radius: 0.4cqw;
+  overflow: hidden;
+}
+.roll s {
+  flex: 1;
+  overflow: hidden;
+  text-decoration: none;
+  color: #f5f5f0;
+  background: linear-gradient(#000, #303030 45%, #000);
+  font:
+    500 4.7cqw/8.38cqw Instrument,
+    sans-serif;
+  text-align: center;
+}
+.roll s.r {
+  background: linear-gradient(#7c0f0c, #d0302a 45%, #7c0f0c);
+}
+.roll u {
+  display: block;
+  text-decoration: none;
+  transition: transform 0.5s var(--ease);
+}
+.roll u span {
+  display: block;
+  height: 8.38cqw;
+}
+.roll .d1 {
+  transform: translateY(-10%);
+}
+.roll .d2 {
+  transform: translateY(-20%);
+}
+.roll .d3 {
+  transform: translateY(-30%);
+}
+.roll .d4 {
+  transform: translateY(-40%);
+}
+.roll .d5 {
+  transform: translateY(-50%);
+}
+.roll .d6 {
+  transform: translateY(-60%);
+}
+.roll .d7 {
+  transform: translateY(-70%);
+}
+.roll .d8 {
+  transform: translateY(-80%);
+}
+.roll .d9 {
+  transform: translateY(-90%);
+}
+.lcd {
+  position: absolute;
+  left: 28%;
+  top: 42.6%;
+  width: 36%;
+  height: 15%;
+  background: linear-gradient(90deg, #625e4c, #6d6957);
+  box-shadow: 0 0 1cqw 0.6cqw #67634f;
+  display: flex;
+  gap: 0.8cqw;
+  align-items: center;
+  justify-content: flex-end;
+}
+.lcd svg {
+  height: 9.4cqw;
+  width: 4.3cqw;
+  transform: skewX(-4deg);
+  overflow: visible;
+}
+.lcd path {
+  fill: #14160f;
+  opacity: 0.06;
+}
+.lcd .o {
+  opacity: 0.93;
+}
+.lcd u {
+  width: 1cqw;
+  height: 1cqw;
+  background: #14160f;
+  align-self: flex-end;
+  margin-bottom: 2.6cqw;
+}
+.mcap {
+  font-size: 14px;
+  margin-top: 8px;
+}
+.mcap b {
+  display: block;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}

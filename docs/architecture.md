@@ -4,9 +4,9 @@
 
 ```mermaid
 sequenceDiagram
-  actor C as Caretaker
-  actor L as Landlord
-  actor T as Tenant
+  participant C as Caretaker
+  participant L as Landlord
+  participant T as Tenant
   participant D as Dirisha
   participant B as Database
   C->>D: Types the meters, also without internet
@@ -17,7 +17,7 @@ sequenceDiagram
   T->>L: Pays by M-Pesa, straight to the landlord
   T->>D: Sends the message or a screenshot
   D->>B: send_proof. Nothing counts yet
-  L->>D: Looks at the own phone, then confirms
+  L->>D: Sees the money on the phone, then confirms
   D->>B: answer_proof, which makes the payment
   D->>T: Receipt
 ```
@@ -25,22 +25,25 @@ sequenceDiagram
 ## Tables
 
 ```mermaid
-erDiagram
-  accounts ||--o{ members : "owner, manager, caretaker"
-  accounts ||--o{ buildings : ""
-  buildings ||--o{ units : "homes, each with its kind"
-  units ||--o{ tenancies : "one at a time"
-  units ||--o{ readings : "one a month for each meter"
-  units ||--o{ issues : "repairs"
-  tenancies ||--o{ bills : "one a month"
-  tenancies ||--o{ payments : ""
-  tenancies ||--o{ proofs : "wait for the landlord"
-  tenancies ||--o{ files : "contracts"
-  tenancies ||--o{ moves : "moving out, damage, deposit"
-  buildings ||--o{ costs : ""
-  accounts ||--o{ notices : "each sent once"
-  accounts ||--o{ events : "history"
+flowchart LR
+  accounts["accounts<br/>one landlord or manager"]
+  accounts --> members["members<br/>owner, manager, caretaker"]
+  accounts --> notices["notices<br/>each sent once"]
+  accounts --> events["events<br/>history"]
+  accounts --> buildings["buildings"]
+  buildings --> costs["costs"]
+  buildings --> units["units<br/>homes, each with its kind"]
+  units --> tenancies["tenancies<br/>one at a time"]
+  units --> readings["readings<br/>one a month for each meter"]
+  units --> issues["issues<br/>repairs"]
+  tenancies --> bills["bills<br/>one a month"]
+  tenancies --> proofs["proofs<br/>wait for the landlord"]
+  tenancies --> payments["payments"]
+  tenancies --> files["files<br/>contracts"]
+  tenancies --> moves["moves<br/>moving out, damage, deposit"]
 ```
+
+An arrow means "has many".
 
 Every table carries `account_id`. Row level security compares it with the memberships of the person who asks. Tables with amounts are closed to caretakers. Tenants read no table at all: `my_home` gives them their own home and nothing else.
 
@@ -49,6 +52,12 @@ Every table carries `account_id`. Row level security compares it with the member
 `private.charges` lists what a tenancy owes: what was open before, each bill, damage. `private.credits` lists what came in. `private.parts` lays one over the other, oldest charge first. Balance, late, the map, the dashboard, all reports and the reminders are read from there.
 
 `books` hands the ledger of an account to the reports page once. `src/lib/report.ts` is plain arithmetic without a browser or a database, so filters answer at once and `tests/report.test.mjs` can prove that every report adds up to the same money.
+
+`src/lib/statement.ts` tells the story of one tenant from the same rule: every month, what was billed, what was paid and on which day. The page, the PDF and the Excel file of a tenant are drawn from that one list.
+
+## Three weeks late
+
+The first page of a tenant counts the days since the oldest open bill was due. After 21 days the red card says that the tenancy may be cancelled, with two things to do: pay now, or call and agree on a day. A payment that waits to be confirmed and covers the whole sum keeps the warning away. Dirisha never ends an agreement by itself. The number of days is `LETTER` in `src/app/(app)/tenant-home.tsx`.
 
 ## Functions that change money
 
@@ -75,6 +84,10 @@ Every morning at eight in Nairobi `/api/cron` calls `morning`: reminders before 
 ## Emails and PDFs
 
 Tenants see the name of the building and of the landlord, not ours. Answers go to the landlord. Bills go out five at a time over one open connection. The PDF is drawn on the server with `pdf-lib`, one A4 page with its own fonts.
+
+## The look
+
+`src/styles` has one file for each part, put together by `src/app/app.css`. All colours are variables in `base.css`, once for the day and once for the night. The houses have a day and a night picture as well, so dark mode is a real evening and not a grey day. No style is written into the HTML, because the security policy does not allow it.
 
 ## Later
 

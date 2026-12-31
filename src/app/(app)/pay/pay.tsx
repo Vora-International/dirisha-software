@@ -3,10 +3,34 @@ import { useState } from 'react';
 import { sendProof } from '@/actions/money';
 import { kes, num } from '@/lib/format';
 import { readMessage } from '@/lib/mpesa';
-import { Area, Choice, Field, FilePick, Form, Go, Money } from '@/ui/kit';
+import { Area, Choice, Field, FilePick, Form } from '@/ui/kit';
+import { Thanks } from './thanks';
 
+/** 18500 becomes 18,500 while it is typed */
+const nice = (v: string) => {
+  const [whole, part] = v.replace(/[^\d.]/g, '').split('.', 2);
+  return (
+    whole.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, ',') + (part === undefined ? '' : '.' + part.slice(0, 2))
+  );
+};
 /** All, a part, or months ahead. The message of M-Pesa fills in the rest */
-export function PayForm({ owed, rent, today, own }: { owed: number; rent: number; today: string; own: string }) {
+export function PayForm({
+  owed,
+  rent,
+  today,
+  own,
+  name,
+  landlord,
+  month,
+}: {
+  owed: number;
+  rent: number;
+  today: string;
+  own: string;
+  name: string;
+  landlord: string;
+  month: string;
+}) {
   const [key] = useState(() => crypto.randomUUID()),
     [how, setHow] = useState(owed ? 'all' : '1'),
     amountOf = (h: string) => (h === 'all' ? String(owed) : h === 'part' ? '' : String(owed + rent * Number(h))),
@@ -19,17 +43,37 @@ export function PayForm({ owed, rent, today, own }: { owed: number; rent: number
       label="Send the proof"
       kind="y"
       done={(s) => (
-        <div className="empty-state">
-          <h2>Sent</h2>
-          <p>{s?.ok}</p>
-          <Go href="/" kind="quiet">
-            Back to my home
-          </Go>
-        </div>
+        <Thanks
+          name={name}
+          landlord={landlord}
+          month={month}
+          amount={Number(f.amount.replace(/[,\s]/g, '')) || 0}
+          owed={owed}
+          said={s?.ok ?? ''}
+        />
       )}
     >
       <input type="hidden" name="key" value={key} />
       <input type="hidden" name="months" value={/^\d+$/.test(how) ? how : 0} />
+      <label className="sum-in">
+        <span>Enter amount</span>
+        <span>
+          <small>KSh</small>
+          <span className="grow" data-v={nice(f.amount) || '0'}>
+            <input
+              name="amount"
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0"
+              aria-label="Amount you paid"
+              size={1}
+              value={nice(f.amount)}
+              onChange={(e) => (setHow('part'), up({ amount: e.target.value.replace(/[^\d.]/g, '').slice(0, 11) }))}
+              required
+            />
+          </span>
+        </span>
+      </label>
       <div className="chips tight" role="group" aria-label="How much">
         {[
           ...(owed
@@ -84,24 +128,15 @@ export function PayForm({ owed, rent, today, own }: { owed: number; rent: number
         </p>
       ) : null}
       <FilePick name="file" label="Or a screenshot" pdf hint="Of the message or the bank slip" />
-      <div className="pair">
-        <Money
-          label="Amount you paid"
-          name="amount"
-          value={f.amount}
-          onChange={(e) => up({ amount: e.target.value })}
-          required
-        />
-        <Field
-          label="Date"
-          name="paid_on"
-          type="date"
-          max={today}
-          value={f.paid_on}
-          onChange={(e) => up({ paid_on: e.target.value })}
-          required
-        />
-      </div>
+      <Field
+        label="Date"
+        name="paid_on"
+        type="date"
+        max={today}
+        value={f.paid_on}
+        onChange={(e) => up({ paid_on: e.target.value })}
+        required
+      />
       <div className="pair">
         <Choice label="How" name="method" value={f.method} onChange={(e) => up({ method: e.target.value })}>
           <option value="mpesa">M-Pesa</option>

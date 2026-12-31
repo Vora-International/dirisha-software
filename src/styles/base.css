@@ -1,0 +1,315 @@
+/* Dirisha. One small set of colours and shapes, used the same way everywhere.
+   Green is money that is in, light red is money that is not in yet, red is late. Yellow is for the one thing to press. */
+@font-face {
+  font-family: Instrument;
+  src: url(../app/instrument.woff2) format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+:root {
+  --bg: #f1f2ee;
+  --card: #fff;
+  --ink: #16191d;
+  --mut: #5d646a;
+  --line: #e3e5df;
+  --soft: #e8eae4;
+  --lamp: #ffc533;
+  --onlamp: #16191d;
+  --grn: #1c7f4e;
+  --ny: #f3b6a8;
+  --lt: #d23f28;
+  --blue: #3f8fb8;
+  --teal: #52a89a;
+  --grey: #b9beba;
+  --redtx: #b04a36;
+  --late: #b93622;
+  --lateb: #fbe4de;
+  --ok: #1b6c40;
+  --okb: #dff0e5;
+  --part: #7a5200;
+  --partb: #ffebb8;
+  --dock: #16191d;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --air: #a9c6de;
+  --shade: #1c2c4042;
+  --sky: url(/img/sky.webp);
+  --day: url(/img/day.webp);
+  --glow: url(/img/glow.webp);
+  --tank: url(/img/tank.webp);
+  --bung: url(/img/bung.webp);
+  --bung-lit: url(/img/bung-lit.webp);
+  --mans: url(/img/mans.webp);
+  --mans-lit: url(/img/mans-lit.webp);
+  color-scheme: light;
+}
+.dark {
+  --bg: #0f131b;
+  --card: #1a202b;
+  --ink: #f4f5f1;
+  --mut: #aeb6c7;
+  --line: #2c3442;
+  --soft: #2a3240;
+  --grn: #4cc78d;
+  --ny: #7d4a40;
+  --lt: #f0604a;
+  --blue: #6bb4da;
+  --teal: #6fc4b6;
+  --grey: #5c677a;
+  --redtx: #ffa08c;
+  --late: #ffa08c;
+  --lateb: #4a2620;
+  --ok: #8fd0b0;
+  --okb: #1c3b2e;
+  --part: #ffd36b;
+  --partb: #43361a;
+  --dock: #161b25;
+  --air: #17213c;
+  --shade: #0006;
+  --sky: url(/img/sky-night.webp);
+  --day: url(/img/day-night.webp);
+  --glow: url(/img/glow-night.webp);
+  --tank: url(/img/tank-night.webp);
+  --bung: url(/img/bung-night.webp);
+  --bung-lit: url(/img/bung-lit-night.webp);
+  --mans: url(/img/mans-night.webp);
+  --mans-lit: url(/img/mans-lit-night.webp);
+  color-scheme: dark;
+}
+.dark .wall {
+  filter: brightness(0.7);
+}
+@media (prefers-color-scheme: dark) {
+  .auto {
+    --bg: #0f131b;
+    --card: #1a202b;
+    --ink: #f4f5f1;
+    --mut: #aeb6c7;
+    --line: #2c3442;
+    --soft: #2a3240;
+    --grn: #4cc78d;
+    --ny: #7d4a40;
+    --lt: #f0604a;
+    --blue: #6bb4da;
+    --teal: #6fc4b6;
+    --grey: #5c677a;
+    --redtx: #ffa08c;
+    --late: #ffa08c;
+    --lateb: #4a2620;
+    --ok: #8fd0b0;
+    --okb: #1c3b2e;
+    --part: #ffd36b;
+    --partb: #43361a;
+    --dock: #161b25;
+    --air: #17213c;
+    --shade: #0006;
+    --sky: url(/img/sky-night.webp);
+    --day: url(/img/day-night.webp);
+    --glow: url(/img/glow-night.webp);
+    --tank: url(/img/tank-night.webp);
+    --bung: url(/img/bung-night.webp);
+    --bung-lit: url(/img/bung-lit-night.webp);
+    --mans: url(/img/mans-night.webp);
+    --mans-lit: url(/img/mans-lit-night.webp);
+    color-scheme: dark;
+  }
+  .auto .wall {
+    filter: brightness(0.7);
+  }
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding: 90px 0 130px;
+}
+body {
+  min-height: 100dvh;
+  font:
+    400 16px/1.42 Instrument,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  letter-spacing: -0.011em;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+i {
+  font-style: normal;
+}
+b,
+strong {
+  font-weight: 600;
+}
+p,
+.mut,
+small {
+  color: var(--mut);
+}
+small {
+  font-size: 14px;
+}
+:focus-visible {
+  outline: 2.5px solid #3b7be0;
+  outline-offset: 2px;
+}
+h1,
+h2,
+h3,
+.h3 {
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+h1 {
+  font-size: 34px;
+}
+h2 {
+  font-size: 21px;
+  letter-spacing: -0.03em;
+}
+h3,
+.h3 {
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+.ico {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: block;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.hide {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.soft {
+  color: var(--mut);
+}
+.gap {
+  margin: 24px 0 12px;
+}
+.bad {
+  color: var(--late);
+  font-size: 15px;
+}
+.good {
+  color: var(--ok);
+  font-size: 15px;
+}
+.bad:empty,
+.good:empty {
+  display: none;
+}
+.grn {
+  color: var(--grn);
+}
+.redt {
+  color: var(--redtx);
+}
+.red {
+  color: var(--late);
+}
+.f-grn {
+  fill: var(--grn);
+}
+.f-ny {
+  fill: var(--ny);
+}
+.f-red {
+  fill: var(--lt);
+}
+.f-ink {
+  fill: var(--ink);
+}
+.f-blue {
+  fill: var(--blue);
+}
+.f-lamp {
+  fill: var(--lamp);
+}
+.f-teal {
+  fill: var(--teal);
+}
+.f-mut {
+  fill: var(--grey);
+}
+.s-grn {
+  stroke: var(--grn);
+}
+.s-ny {
+  stroke: var(--ny);
+}
+.s-red {
+  stroke: var(--lt);
+}
+.s-ink {
+  stroke: var(--ink);
+}
+.s-blue {
+  stroke: var(--blue);
+}
+.s-lamp {
+  stroke: var(--lamp);
+}
+.s-teal {
+  stroke: var(--teal);
+}
+.s-mut {
+  stroke: var(--grey);
+}
+.b-grn {
+  background: var(--grn);
+}
+.b-ny {
+  background: var(--ny);
+}
+.b-red {
+  background: var(--lt);
+}
+.b-ink {
+  background: var(--ink);
+}
+.b-blue {
+  background: var(--blue);
+}
+.b-lamp {
+  background: var(--lamp);
+}
+.b-teal {
+  background: var(--teal);
+}
+.b-mut {
+  background: var(--grey);
+}

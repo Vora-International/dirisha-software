@@ -1,11 +1,18 @@
 'use client';
 import { signUp } from '@/actions/door';
+import { EARLY, SITE as site } from '@/lib/site';
 import { Check, Field, Form } from '@/ui/kit';
-const site = 'https://dirisha.vorainternational.com';
 export const SignUp = ({ email }: { email: string }) => (
   <>
     <h1>Create your account</h1>
-    <p>For landlords, caretakers and tenants. Use the email address your landlord has.</p>
+    {email ? (
+      <p>You are invited. Choose a password and you are in.</p>
+    ) : (
+      <p>
+        For people who were invited. Use the email address your landlord has. New landlords can{' '}
+        <a href={EARLY}>ask for early access</a>.
+      </p>
+    )}
     <Form
       action={signUp}
       label="Create account"

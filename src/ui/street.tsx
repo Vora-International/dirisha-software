@@ -9,7 +9,16 @@ import { Icon } from './icon';
 import { Tag } from './plate';
 
 /** How many windows wide a home is: a one bedroom home is one window, three bedrooms are three */
-const WIDE: Record<Size, number> = { single: 1, studio: 1, '1br': 1, '2br': 2, '3br': 3, '4br': 4, '5br': 4, shop: 2 };
+export const WIDE: Record<Size, number> = {
+  single: 1,
+  studio: 1,
+  '1br': 1,
+  '2br': 2,
+  '3br': 3,
+  '4br': 4,
+  '5br': 4,
+  shop: 2,
+};
 /** A property as it looks from the street. Light in the window means the rent is in */
 export function Street({ kind, homes, money }: { kind: Kind; homes: HomeNow[]; money: boolean }) {
   const [only, setOnly] = useState<State | 'all'>('all'),
@@ -30,10 +39,11 @@ export function Street({ kind, homes, money }: { kind: Kind; homes: HomeNow[]; m
       key={h.id}
       type="button"
       className={`u w${WIDE[h.size]} ${h.state} ${has(h) ? '' : 'dim'} ${c}`}
-      aria-label={`${h.label} ${PLATE[h.size]}, ${h.tenant ?? 'nobody'}, ${STATE[h.state]}`}
+      aria-label={`${h.label} ${PLATE[h.size]}, ${h.tenant ? `${h.tenant}, ${STATE[h.state]}` : 'To let'}`}
       onClick={() => setKnock(h)}
     >
       {inside}
+      {tall && !h.tenant ? <b className="let">To let</b> : null}
       <span className="lab">
         {h.label} <small>{PLATE[h.size]}</small>
       </span>
@@ -73,7 +83,7 @@ export function Street({ kind, homes, money }: { kind: Kind; homes: HomeNow[]; m
       </div>
       <div className={`streets only-${look}`}>
         <div className="v-map">
-          <div className="card map">
+          <div className={'card map' + (tall ? '' : ' yard')}>
             {tall ? (
               <>
                 <i className="tank" />
@@ -112,24 +122,15 @@ export function Street({ kind, homes, money }: { kind: Kind; homes: HomeNow[]; m
           </div>
           <div className="key">
             <span>
-              <i className="b-grn" />
+              <i className="on" />
               Paid
             </span>
             <span>
-              <i className="half" />
-              Part
+              <i className="half" />A part
             </span>
             <span>
-              <i className="b-ny" />
-              Not yet
-            </span>
-            <span>
-              <i className="b-red" />
-              Late
-            </span>
-            <span>
-              <i className="hollow" />
-              Empty
+              <i className="off" />
+              Not paid
             </span>
           </div>
         </div>
