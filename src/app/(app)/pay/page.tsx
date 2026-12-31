@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { today } from '@/lib/format';
+import { monthName, today } from '@/lib/format';
 import { tenant } from '@/lib/session';
 import { Bar } from '@/ui/bar';
 import { PayForm } from './pay';
@@ -38,7 +38,15 @@ export default async function Page() {
         </section>
         <section className="card">
           <h2>2. Send the proof</h2>
-          <PayForm owed={Math.max(0, my.owed)} rent={my.rent} today={today()} own={b.pay_number} />
+          <PayForm
+            owed={Math.max(0, my.owed)}
+            rent={my.rent}
+            today={today()}
+            own={b.pay_number}
+            name={my.name.split(' ')[0]}
+            landlord={my.landlord.name}
+            month={my.bills[0] ? monthName(my.bills[0].period).split(' ')[0] : ''}
+          />
         </section>
       </div>
     </>

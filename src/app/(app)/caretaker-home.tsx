@@ -1,93 +1,122 @@
 import Link from '@/ui/link';
 import { check } from '@/lib/act';
 import { db } from '@/lib/db';
-import { day, monthName, today } from '@/lib/format';
-import { buildings, me, todo } from '@/lib/session';
+import { day, hello, monthName, today } from '@/lib/format';
+import { buildings, homes, me, todo } from '@/lib/session';
+import { ISSUE } from '@/lib/types';
 import type { Meter } from './readings/readings';
 import { Bar } from '@/ui/bar';
-import { Issue } from '@/ui/issue';
-import { Go } from '@/ui/kit';
+import { Find } from '@/ui/find';
+import { Go, Row } from '@/ui/kit';
 import { Move } from '@/ui/move';
 
 export async function CaretakerHome() {
   const m = await me(),
     all = await buildings(),
     t = await todo(),
+    live = await homes(),
     s = await db(),
     period = today().slice(0, 7);
   const read = await Promise.all(
     all.map(async (b) => {
       const l = check(await s.rpc('meters', { p_building: b.id, p_period: period + '-01' })) as Meter[],
-        homes = [...new Set(l.filter((x) => x.who !== 'Empty').map((x) => x.unit))].map((u) =>
+        rooms = [...new Set(l.filter((x) => x.who !== 'Empty').map((x) => x.unit))].map((u) =>
           l.filter((x) => x.unit === u),
         );
-      return { b, homes, left: homes.filter((h) => h.some((x) => x.value === null || x.value === '')) };
+      return { b, rooms, left: rooms.filter((h) => h.some((x) => x.value === null || x.value === '')) };
     }),
   );
-  const open = t.issues.filter((i) => i.state !== 'done');
+  const open = t.issues.filter((i) => i.state !== 'done'),
+    left = read.reduce((a, r) => a + r.left.length, 0),
+    rooms = read.reduce((a, r) => a + r.rooms.length, 0),
+    next = read.find((r) => r.left.length);
   return (
     <>
-      <Bar title={`Hello, ${m.name.split(' ')[0]}`} sub={m.account.name} />
-      <div className="cols">
-        <div>
-          {read.map(({ b, homes, left }) => (
-            <section className="card" key={b.id}>
-              <small>
-                Meters for {monthName(period)}, {b.name}
-              </small>
-              <p className="big num">
-                {homes.length - left.length} of {homes.length}
-              </p>
-              <p>
-                {!homes.length
-                  ? 'No tenants yet.'
-                  : left.length
-                    ? `Next is home ${left[0][0].label}`
-                    : 'All homes are read. Thank you.'}
-              </p>
-              <div className="pips" aria-hidden="true">
-                {homes.map((h) => (
-                  <i key={h[0].unit} className={left.includes(h) ? '' : 'on'} />
-                ))}
+      <Bar
+        title={`${hello()}, ${m.name.split(' ')[0]}`}
+        sub={
+          left
+            ? `${left} ${left === 1 ? 'home' : 'homes'} left to read`
+            : open.length
+              ? `${open.length} ${open.length === 1 ? 'repair' : 'repairs'} to look at`
+              : 'All done for today. Asante'
+        }
+      />
+      <Find homes={live} names={Object.fromEntries(all.map((b) => [b.id, b.name]))} money={false}>
+        <div className="cols">
+          <div>
+            {all.length ? (
+              <section className="card">
+                <small>Meters for {monthName(period)}</small>
+                <p className="big num">
+                  {rooms - left} of {rooms}
+                </p>
+                <div className="list">
+                  {read.map(({ b, rooms, left }) => (
+                    <Row
+                      key={b.id}
+                      href={`/readings?b=${b.id}`}
+                      title={b.name}
+                      sub={
+                        !rooms.length ? 'No tenants yet' : left.length ? `Next is home ${left[0][0].label}` : 'All read'
+                      }
+                      end={
+                        rooms.length ? (
+                          <span className={'tag ' + (left.length ? 'part' : 'done')}>
+                            {left.length ? `${left.length} left` : 'Done'}
+                          </span>
+                        ) : undefined
+                      }
+                    />
+                  ))}
+                </div>
+                {next ? (
+                  <div className="btns">
+                    <Go href={`/readings?b=${next.b.id}`} kind="y" icon="camera">
+                      Read the meters
+                    </Go>
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
+            {all.length ? null : (
+              <div className="card">
+                <p className="none">There is no property yet. The owner adds it.</p>
               </div>
-              <div className="btns">
-                <Go href={`/readings?b=${b.id}`} kind={left.length ? 'y' : 'quiet'} icon="camera">
-                  {left.length ? 'Read the meters' : 'See the readings'}
-                </Go>
-              </div>
-            </section>
-          ))}
-          {all.length ? null : (
-            <div className="card">
-              <p className="none">There is no property yet. The owner adds it.</p>
-            </div>
-          )}
-        </div>
-        <div>
-          {t.moves.length ? (
-            <>
-              <div className="head">
-                <h2>Homes to check</h2>
-              </div>
-              {t.moves.map((x) => (
-                <Move key={x.id} m={x} money={false} />
-              ))}
-            </>
-          ) : null}
-          <div className="head">
-            <h2>Repairs</h2>
-            <Link href="/issues">See all</Link>
+            )}
           </div>
-          {open.slice(0, 3).map((i) => (
-            <Issue key={i.id} i={i} />
-          ))}
-          {open.length ? null : (
-            <div className="card">
-              <p className="none">Nothing is broken. Today is {day(today())}.</p>
+          <div>
+            {t.moves.length ? (
+              <>
+                <div className="head">
+                  <h2>Homes to check</h2>
+                </div>
+                {t.moves.map((x) => (
+                  <Move key={x.id} m={x} money={false} />
+                ))}
+              </>
+            ) : null}
+            <div className="head">
+              <h2>Repairs</h2>
+              <Link href="/issues">See all</Link>
             </div>
-          )}
+            <div className="card">
+              {open.slice(0, 5).map((i) => (
+                <Row
+                  key={i.id}
+                  href="/issues"
+                  icon="tool"
+                  tone={i.state === 'sent' ? 'late' : 'part'}
+                  title={i.body}
+                  sub={`${ISSUE[i.kind]}, home ${i.label}`}
+                  end={<span className={'tag ' + i.state}>{i.state === 'sent' ? 'New' : 'Seen'}</span>}
+                />
+              ))}
+              {open.length ? null : <p className="none">Nothing is broken. Today is {day(today())}.</p>}
+            </div>
+          </div>
         </div>
-      </div>
+      </Find>
     </>
   );
 }

@@ -204,12 +204,6 @@ export function Readings({
         <p className="big num">
           {done} of {meters.length}
         </p>
-        <div className="pips" aria-hidden="true">
-          {homes.map((h) => {
-            const n = h.filter((m) => mark[m.unit + m.kind]?.s === 'saved').length;
-            return <i key={h[0].unit} className={n === h.length ? 'on' : n ? 'half' : ''} />;
-          })}
-        </div>
         <p className="net" role="status">
           {signIn ? (
             <>

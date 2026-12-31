@@ -390,6 +390,7 @@ export function Row({
   sub,
   end,
   gone,
+  tone,
 }: {
   href?: string;
   icon?: string;
@@ -398,12 +399,13 @@ export function Row({
   sub?: ReactNode;
   end?: ReactNode;
   gone?: boolean;
+  tone?: 'ok' | 'part' | 'late';
 }) {
   const inside = (
     <>
       {plate ??
         (icon ? (
-          <i className="pic">
+          <i className={'pic ' + (tone ?? '')}>
             <Icon name={icon} />
           </i>
         ) : null)}

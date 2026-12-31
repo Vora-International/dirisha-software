@@ -1,0 +1,336 @@
+/* ── the street: buildings and houses made from our own photographs ── */
+.map {
+  padding: 0;
+  background: var(--sky) 50% 100% / cover;
+  position: relative;
+  overflow: hidden;
+}
+.tank {
+  display: block;
+  width: 66px;
+  aspect-ratio: 128/78;
+  margin: 26px 0 -1px 22%;
+  background: var(--tank) 50% 100% / contain no-repeat;
+}
+.fac {
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 18px;
+}
+.fac > div {
+  margin: auto;
+  box-shadow: 0 0 0 1px #0002;
+  width: 100%;
+}
+.floor {
+  display: flex;
+}
+.floor > * {
+  flex: 1 1 0;
+}
+.floor > .w2 {
+  flex-grow: 2;
+}
+.floor > .w3 {
+  flex-grow: 3;
+}
+.floor > .w4 {
+  flex-grow: 4;
+}
+.many .floor > .w1 {
+  min-width: 50px;
+}
+.many .floor > .w2 {
+  min-width: 100px;
+}
+.many .floor > .w3 {
+  min-width: 150px;
+}
+.many .floor > .w4 {
+  min-width: 200px;
+}
+.many > div {
+  width: max-content;
+  min-width: 100%;
+}
+.u {
+  position: relative;
+  display: flex;
+  padding: 0;
+  min-width: 0;
+}
+.bay {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  aspect-ratio: 305/241;
+  display: block;
+}
+.gf .bay {
+  aspect-ratio: 305/293;
+}
+.par .bay {
+  aspect-ratio: 305/83;
+}
+.bay,
+.bay::after {
+  background: var(--day) 0 100%/500% auto;
+}
+.bay::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--glow);
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.bay.c1,
+.bay.c1::after {
+  background-position-x: 25%;
+}
+.bay.c2,
+.bay.c2::after {
+  background-position-x: 50%;
+}
+.bay.c3,
+.bay.c3::after {
+  background-position-x: 75%;
+}
+.bay.c4,
+.bay.c4::after {
+  background-position-x: 100%;
+}
+.par .bay,
+.par .bay::after {
+  background-position-y: 0;
+}
+.top .bay,
+.top .bay::after {
+  background-position-y: 13.45%;
+}
+.midf .bay,
+.midf .bay::after {
+  background-position-y: 52.5%;
+}
+.par .bay::after {
+  display: none;
+}
+.u.paid .bay::after {
+  opacity: 1;
+}
+.u.part .bay::after {
+  opacity: 1;
+  clip-path: inset(0 50% 0 0);
+}
+.u.part .bay ~ .bay::after {
+  opacity: 0;
+}
+.u.empty .bay {
+  filter: brightness(0.62) saturate(0.3);
+}
+.u + .u::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: -0.5px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #5a493552;
+}
+.lab {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 5%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  background: #fff;
+  color: #16191d;
+  border-radius: 6px;
+  padding: 2px 7px 3px;
+  font-size: 13px;
+  line-height: 1.1;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px #0006;
+  border-top: 4px solid var(--grey);
+}
+.lab small {
+  font-size: 11px;
+  font-weight: 400;
+  color: #4a5157;
+}
+.gf .lab {
+  bottom: 21%;
+}
+.paid > .lab {
+  border-color: #1c7f4e;
+}
+.part > .lab {
+  border-image: linear-gradient(90deg, #1c7f4e 50%, #ef9d8a 50%) 1;
+}
+.due > .lab {
+  border-color: #ef9d8a;
+}
+.late > .lab {
+  border-color: #d23f28;
+  background: #d23f28;
+  color: #fff;
+}
+.late > .lab small {
+  color: #fff;
+}
+.new > .lab {
+  border-color: #8d959a;
+}
+.empty > .lab {
+  border-top-style: dashed;
+}
+.u:focus-visible {
+  z-index: 2;
+  outline-offset: -3px;
+}
+.u.dim {
+  opacity: 0.25;
+}
+.plot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px 24px;
+  padding: 26px 18px 14px;
+  align-items: end;
+}
+.plot.one {
+  grid-template-columns: minmax(0, 420px);
+  justify-content: center;
+  padding-top: 40px;
+}
+.u.house {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.hs {
+  display: block;
+  position: relative;
+  width: 100%;
+  background: 50% 100% / contain no-repeat;
+}
+.hs::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: 50% 100% / contain no-repeat;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.w1 .hs {
+  width: 66%;
+}
+.w2 .hs {
+  width: 82%;
+}
+.bung {
+  aspect-ratio: 520/257;
+  background-image: var(--bung);
+}
+.bung::after {
+  background-image: var(--bung-lit);
+}
+.mans {
+  aspect-ratio: 520/505;
+  background-image: var(--mans);
+}
+.mans::after {
+  background-image: var(--mans-lit);
+}
+.house.paid .hs::after,
+.house.part .hs::after {
+  opacity: 1;
+}
+.house.part .hs::after {
+  clip-path: inset(0 50% 0 0);
+}
+.house.empty .hs {
+  filter: brightness(0.62) saturate(0.3);
+}
+.house .lab {
+  position: static;
+  transform: none;
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 15px;
+  font-size: 14px;
+  color: var(--mut);
+  margin: 2px 4px 14px;
+}
+.key i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  margin-right: 6px;
+}
+.key .on {
+  background: #ffc533;
+}
+.key .off {
+  background: #1b2029;
+}
+.key .half {
+  background: linear-gradient(90deg, #ffc533 50%, #1b2029 50%);
+}
+.key .off,
+.key .half {
+  box-shadow: 0 0 0 1px var(--line);
+}
+.shot {
+  display: block;
+  width: 92px;
+  height: 76px;
+  border-radius: 14px;
+  flex: none;
+  background: var(--air) no-repeat;
+}
+.shot.fa {
+  background-image: var(--glow);
+  background-size: 300% auto;
+}
+.shot.bu {
+  background-image: var(--bung-lit);
+  background-size: 104%;
+  background-position: 50% 100%;
+}
+.shot.ma {
+  background-image: var(--mans-lit);
+  background-size: 86%;
+  background-position: 50% 100%;
+}
+.pc .pt {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.pc .pt > span {
+  min-width: 0;
+}
+.pc small {
+  display: block;
+}
+.tri3 {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 8px;
+}
+.tri3 b {
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+.tri3 small {
+  display: block;
+}

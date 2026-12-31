@@ -162,7 +162,7 @@ with app() as B:
     do("update public.tenancies set email = 'peter@test.ke' where id = (select t.id from public.tenancies t join public.units u on u.id = t.unit_id where u.label = 'A5' and t.end_date is null limit 1)")
     peter.go('/start').press('Yes, open my home')
     g.wait_for_url(APP + '/')
-    peter.say('Hello, ')
+    peter.say(re.compile('^(Good|Happy|Asante)'))
     T('as a tenant, no dashboard', g.get_by_role('link', name='Reports').count() == 0)
     peter.go('/settings')
     g.locator('[name=account]').select_option(index=0 if g.locator('[name=account] option').first.inner_text().startswith('Jacaranda Homes Ltd') else 1)

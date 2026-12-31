@@ -6,6 +6,7 @@ import { z } from 'zod';
 import * as v from '@/lib/act';
 import { check, read, Said, say, type State } from '@/lib/act';
 import { db } from '@/lib/db';
+import { labels, type Naming } from '@/lib/naming';
 import { manager } from '@/lib/session';
 import { KIND, SIZE, type Kind, type Size } from '@/lib/types';
 
@@ -45,17 +46,40 @@ export async function addBuilding(_: State, f: FormData) {
         sizes: z
           .string()
           .transform((x) => x.split(','))
-          .pipe(z.array(size).min(1, 'Please add at least one home.').max(60, 'Up to 60 homes on a floor.')),
+          .pipe(z.array(size).min(1, 'Please add at least one unit.').max(60, 'Up to 60 units on a floor.')),
+        naming: z.enum(['letters', 'numbers', 'own']).optional(),
+        first: z
+          .string()
+          .max(1200)
+          .optional()
+          .transform((x, c) => {
+            try {
+              return z
+                .array(z.string().max(14))
+                .max(40)
+                .parse(JSON.parse(x || '[]'))
+                .map((t) => t.replace(/[\p{Cc}\p{Cf}]+/gu, ' ').trim());
+            } catch {
+              c.addIssue({ code: 'custom', message: 'Please check the house numbers.' });
+              return z.NEVER;
+            }
+          }),
         ...prices,
         ...pay,
       });
-    const { floors, sizes, ...b } = d,
+    const { floors, sizes, naming, first, ...b } = d,
       each = sizes.length,
       s = await db();
     const rents = Object.fromEntries(
       [...new Set(sizes)].map((x) => [x, v.money(`the rent for ${SIZE[x].toLowerCase()}`).parse(f.get('rent:' + x))]),
     );
-    if (floors * each > 600) throw new Said('That is more than 600 homes. Please add them as two properties.');
+    if (floors * each > 600) throw new Said('That is more than 600 units. Please add them as two properties.');
+    const how: Naming = naming ?? (b.kind === 'flats' ? 'numbers' : 'letters'),
+      names = b.kind === 'house' ? ['House'] : labels(how, floors, each, first),
+      twice = names.find((x, i) => names.findIndex((y) => y.toLowerCase() === x.toLowerCase()) !== i),
+      long = names.find((x) => x.length > 20);
+    if (twice) throw new Said(`Two units would be called ${twice}. Please change the first number of one floor.`);
+    if (long) throw new Said(`${long} is too long. Please use up to 20 letters.`);
     const { id } = check(
       await s
         .from('buildings')
@@ -63,19 +87,11 @@ export async function addBuilding(_: State, f: FormData) {
         .select('id')
         .single(),
     );
-    const letter_ = (i: number) => (i < 26 ? String.fromCharCode(65 + i) : 'A' + String.fromCharCode(65 + i - 26));
     const made = await s.from('units').insert(
       Array.from({ length: floors * each }, (_, i) => ({
         account_id: m.account.id,
         building_id: id,
-        label:
-          b.kind === 'house'
-            ? 'House'
-            : b.kind === 'flats'
-              ? String((Math.floor(i / each) + 1) * 100 + (i % each) + 1)
-              : floors === 1
-                ? String(i + 1)
-                : letter_(Math.floor(i / each)) + ((i % each) + 1),
+        label: names[i],
         floor: Math.floor(i / each),
         size: sizes[i % each],
         sort: i,

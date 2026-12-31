@@ -30,7 +30,8 @@ export async function signIn(_: State, f: FormData) {
       throw new Said(
         'Please open the email we sent you and confirm your address first. You can sign up again to get a new one.',
       );
-    if (error?.code === 'invalid_credentials') throw new Said('The email or the password is not right.');
+    if (error?.code === 'invalid_credentials')
+      throw new Said('The email or the password is not right. No account yet? Ask for early access below.');
     if (error) {
       console.error('sign in', error.code);
       throw new Said('Signing in did not work just now. Please try again.');

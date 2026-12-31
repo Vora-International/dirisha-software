@@ -1,0 +1,196 @@
+/* ── the door ── */
+.sc {
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 1000/860;
+  background: #8d7f63;
+}
+.wall {
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 1000/966;
+  background: url(/img/wall.webp) 50% 0/100% 100%;
+}
+.frame {
+  position: absolute;
+  left: 28.5%;
+  top: 14.5%;
+  width: 28.6%;
+  height: 67.3%;
+  background: linear-gradient(90deg, #24130c, #4a2b1c 30%, #3a2115 70%, #1d0f09);
+  box-shadow:
+    0.5cqw 0.6cqw 2.2cqw #1a120870,
+    0 0 0 0.15cqw #1a0d07;
+  perspective: 95cqw;
+  perspective-origin: 60% 45%;
+}
+.frame::after {
+  content: '';
+  position: absolute;
+  left: -1.2cqw;
+  right: -1.2cqw;
+  bottom: -1.3cqw;
+  height: 1.5cqw;
+  background: linear-gradient(#a49a83, #6f6757);
+  border-radius: 0.2cqw;
+}
+.hole {
+  position: absolute;
+  inset: 1.5cqw 1.5cqw 0;
+  overflow: hidden;
+}
+.room {
+  position: absolute;
+  inset: 0;
+  background: url(/img/room.webp) 50% 50% / cover;
+  transform-origin: 50% 60%;
+}
+.leaf {
+  position: absolute;
+  inset: 1.5cqw 1.5cqw 0;
+  background: url(/img/leaf.webp) 0 0/100% 100%;
+  transform-origin: 0 50%;
+  backface-visibility: hidden;
+}
+.lockplate {
+  position: absolute;
+  right: 3.2%;
+  top: 46%;
+  width: 10.5%;
+  height: 11%;
+  background: url(/img/plate.webp) 0 0/100% 100%;
+  border-radius: 0.25cqw;
+  box-shadow: 0.12cqw 0.2cqw 0.5cqw #0009;
+}
+.lever {
+  position: absolute;
+  right: 7.6%;
+  top: 49.3%;
+  width: 15.5%;
+  height: 1.75%;
+  border-radius: 0.5cqw;
+  background: linear-gradient(#f3f1ec, #a9a59c 45%, #5f5b53);
+  transform-origin: 93% 50%;
+  box-shadow: 0 0.35cqw 0.6cqw #0008;
+}
+.shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0a0502, #0a0502cc);
+  opacity: 0;
+}
+.spill {
+  position: absolute;
+  left: 24%;
+  top: 81.6%;
+  width: 40%;
+  height: 15%;
+  background: linear-gradient(#ffcf8ad0, #ffb75a00);
+  clip-path: polygon(15% 0, 83% 0, 100% 100%, 0 100%);
+  opacity: 0;
+  transform-origin: 40% 0;
+  mix-blend-mode: screen;
+  filter: blur(0.7cqw);
+}
+.no {
+  position: absolute;
+  left: 60.5%;
+  top: 34%;
+  min-width: 9%;
+  text-align: center;
+  background: linear-gradient(#24282c, #14171a);
+  color: #fff;
+  border-radius: 0.7cqw;
+  padding: 1cqw 1.5cqw 1.2cqw;
+  font-size: 4.6cqw;
+  line-height: 1.1;
+  font-weight: 600;
+  box-shadow:
+    0.2cqw 0.4cqw 1cqw #0007,
+    inset 0 0 0 0.2cqw #ffffff2b;
+}
+.no small {
+  display: block;
+  color: #cfd4d8;
+  font-size: 3cqw;
+  font-weight: 400;
+}
+.knock {
+  position: relative;
+}
+.kx {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  z-index: 2;
+  background: #fff;
+  color: #16191d;
+}
+.brief {
+  padding: 18px 20px calc(20px + env(safe-area-inset-bottom));
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.4s,
+    transform 0.5s var(--ease);
+}
+.ready .brief {
+  opacity: 1;
+  transform: none;
+}
+.bh {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bh > span:not(.tag) {
+  flex: 1;
+  min-width: 0;
+}
+.bh h2 {
+  font-size: 23px;
+  overflow-wrap: anywhere;
+}
+.bg {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin: 16px 0 2px;
+  flex-wrap: wrap;
+}
+.bg small {
+  display: block;
+}
+.bg b {
+  font-weight: 500;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+@media (min-width: 760px) {
+  .sheet:has(.knock) {
+    width: min(560px, 92vw);
+  }
+}
+/* While the password is checked the handle goes down; when it is right the door opens and you walk in */
+.auth .lever {
+  transition: transform 0.3s;
+}
+.auth .leaf {
+  transition: transform 1.1s cubic-bezier(0.3, 0, 0.2, 1) 0.2s;
+}
+.auth .shade,
+.auth .spill {
+  transition: opacity 1.1s 0.2s;
+}
+.auth:has(.btn[aria-busy='true']) .lever {
+  transform: rotate(24deg);
+}
+.auth:has(.btn[aria-busy='true']) .leaf {
+  transform: rotateY(38deg);
+}
+.auth:has(.btn[aria-busy='true']) :is(.shade, .spill) {
+  opacity: 0.45;
+}

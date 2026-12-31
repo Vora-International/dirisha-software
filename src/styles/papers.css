@@ -1,0 +1,339 @@
+/* ── papers ── always on white paper, also at night ── */
+.paper {
+  --bg: #f1f2ee;
+  --card: #fff;
+  --ink: #16191d;
+  --mut: #5d646a;
+  --line: #dfe3e4;
+  --grey: #5d646a;
+  color: var(--ink);
+  color-scheme: light;
+}
+.paper {
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+  max-width: 620px;
+  margin: 22px auto;
+  padding: clamp(24px, 5vw, 46px);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: 0 30px 50px -28px rgba(17, 30, 48, 0.28);
+  font-size: 15.5px;
+}
+.paper header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  font-size: 25px;
+  letter-spacing: -0.035em;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--ink);
+  line-height: 1.15;
+}
+.paper small {
+  display: block;
+  font-size: 13.5px;
+}
+.top3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--ink);
+}
+.paper dt {
+  font-size: 13.5px;
+  color: var(--grey);
+}
+.paper dd {
+  margin: 0;
+}
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  padding: 20px 0;
+  overflow-wrap: anywhere;
+}
+.two strong,
+.two p span {
+  display: block;
+}
+.paper table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.paper th {
+  font-weight: 400;
+  font-size: 13.5px;
+  color: var(--grey);
+  text-align: right;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--ink);
+}
+.paper td {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  vertical-align: top;
+}
+.paper :is(th, td):first-child {
+  text-align: left;
+}
+.paper td:nth-child(2),
+.paper td:nth-child(3) {
+  color: var(--grey);
+}
+.sums {
+  width: min(290px, 72%);
+  margin: 12px 0 8px auto;
+}
+.sums.wide {
+  width: 100%;
+}
+.sums div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 5px 0;
+}
+.sums dt {
+  font-size: inherit;
+}
+.sums.wide div {
+  border-top: 1px dashed #aab4ba;
+  padding: 12px 0;
+}
+.sums .all {
+  border-top: 1.5px solid var(--ink);
+  margin-top: 7px;
+  padding-top: 11px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.sums .all dt {
+  color: inherit;
+}
+.paper .foot {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  color: var(--grey);
+  font-size: 14px;
+}
+.receipt {
+  border: 0;
+  padding-block: 46px;
+  box-shadow: none;
+  background: #f6f9f9;
+  --s: 18px;
+  -webkit-mask:
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top/var(--s) 51% repeat-x,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom/var(--s) 51% repeat-x;
+  mask:
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top/var(--s) 51% repeat-x,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom/var(--s) 51% repeat-x;
+}
+.receipt header,
+.receipt .top3 {
+  border-bottom: 1px dashed #7e888f;
+}
+.amount {
+  font-size: clamp(36px, 9vw, 50px);
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+  padding: 12px 0 22px;
+}
+.amount small {
+  font-size: 15px;
+  letter-spacing: 0;
+  font-weight: 400;
+  margin-top: 8px;
+  line-height: 1.4;
+}
+.bar39 {
+  display: block;
+  width: 210px;
+  height: 44px;
+  margin-top: 22px;
+}
+.stamp {
+  position: absolute;
+  right: 9%;
+  bottom: 44px;
+  transform: rotate(-9deg);
+  font:
+    600 25px/1 Instrument,
+    sans-serif;
+  text-transform: uppercase;
+  color: #1c7f4e;
+  border: 3px solid;
+  border-radius: 7px;
+  padding: 9px 15px;
+}
+.cancelled {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%, -50%) rotate(-24deg);
+  font-size: clamp(46px, 13vw, 84px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: rgba(165, 35, 27, 0.32);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media print {
+  .noprint,
+  .dock,
+  .filters,
+  .chips,
+  .rb,
+  .ib,
+  .menu {
+    display: none !important;
+  }
+  .app {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    max-width: none;
+  }
+  body {
+    background: #fff;
+  }
+  .card,
+  .kpis {
+    border: 1px solid #ddd;
+    break-inside: avoid;
+  }
+  .scroll {
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+  }
+  .scroll table {
+    font-size: 11px;
+  }
+  .scroll :is(th, td) {
+    padding: 6px 0 6px 9px;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .paper {
+    box-shadow: none;
+    border: 0;
+    margin: 0 auto;
+  }
+}
+.plain {
+  border: 0;
+  padding: 0 0 6px;
+  min-width: 0;
+}
+.slim {
+  max-width: 640px !important;
+  margin-left: 0 !important;
+}
+.search {
+  margin-bottom: 12px;
+}
+.flush {
+  margin: 12px 0 0;
+}
+details {
+  border-top: 1px solid var(--line);
+}
+h2 + details {
+  border-top: 0;
+}
+summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0;
+  cursor: pointer;
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary > span {
+  flex: 1;
+}
+summary :is(strong, small) {
+  display: block;
+  font-weight: 500;
+}
+summary small {
+  font-weight: 400;
+}
+.printonly {
+  display: none;
+}
+@media print {
+  .printonly {
+    display: block;
+    margin-bottom: 12px;
+  }
+}
+.bank {
+  white-space: pre-line;
+}
+.chips.tight {
+  margin: 0;
+  padding: 3px;
+  flex-wrap: wrap;
+}
+.chips .onbg {
+  background: var(--bg);
+}
+.new-tag {
+  margin-left: 8px;
+  background: var(--lamp);
+  color: var(--onlamp);
+}
+.wide-paper {
+  max-width: 660px;
+}
+.narrow .btns {
+  margin-top: 20px;
+}
+
+.row > .plate,
+.meter header > .plate {
+  flex: none;
+}
+.chips .onbg[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.picker .jump {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.btn.s.solid {
+  background: var(--ink);
+  color: var(--bg);
+}
+@media (max-width: 380px) {
+  .picker {
+    flex-wrap: wrap;
+  }
+  .picker nav {
+    flex: 1;
+    justify-content: space-between;
+  }
+}

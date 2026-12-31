@@ -19,9 +19,13 @@ export async function Bar({ title, sub, back }: { title: string; sub?: React.Rea
       </div>
       {back ? null : (
         <>
-          <Link className="rb noprint" href="/notices" aria-label={p.unseen ? `Notices, ${p.unseen} new` : 'Notices'}>
+          <Link
+            className="rb noprint"
+            href="/notices"
+            aria-label={p.unseen ? `Notices, ${p.unseen > 9 ? '9+' : p.unseen} new` : 'Notices'}
+          >
             <Icon name="bell" />
-            {p.unseen ? <em /> : null}
+            {p.unseen ? <em>{p.unseen > 9 ? '9+' : p.unseen}</em> : null}
           </Link>
           <Link className="rb face noprint" href="/settings" aria-label={`${initials(name)}, settings`}>
             {initials(name)}
