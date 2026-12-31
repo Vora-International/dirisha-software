@@ -9,36 +9,56 @@
   border-radius: 24px;
   padding: 18px 18px 20px;
 }
+.bulk legend .plate {
+  justify-self: start;
+  width: fit-content;
+}
 .bulk legend {
   float: left;
   grid-column: 1/-1;
   padding: 0;
 }
-.bulk label {
+.bulk fieldset label {
   min-width: 0;
   grid-column: span 3;
   display: grid;
   gap: 4px;
 }
-.bulk label span {
+.bulk fieldset label span {
   font-size: 13px;
   color: var(--mut);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.bulk .c-name,
-.bulk .c-email {
+.bulk fieldset .c-name,
+.bulk fieldset .c-email {
   grid-column: 1/-1;
+}
+.bulk details {
+  grid-column: 1/-1;
+}
+.bulk summary {
+  width: fit-content;
+  padding: 7px 0;
+  color: var(--mut);
+  font-size: 15px;
+  cursor: pointer;
+}
+.bulk details > div {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+  padding-top: 6px;
 }
 .bulk fieldset input {
   background: var(--bg) !important;
 }
-.bulk .tick {
+.bulk fieldset .tick {
   display: flex;
   grid-column: 1/-1;
 }
-.bulk .tick span {
+.bulk fieldset .tick span {
   font-size: 15px;
 }
 .bulk .tick input {
@@ -89,4 +109,21 @@
   width: 78px;
   height: 58px;
   border-radius: 11px;
+}
+/* a list the landlord has already */
+.fill textarea {
+  width: 100%;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--bg);
+  font-size: 16px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.fill [role='status'] {
+  margin-top: 14px;
+  display: grid;
+  gap: 6px;
 }

@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { check } from './act';
 import { db } from './db';
+import type { Arrived } from '@/ui/arrival';
 import type { Building, HomeNow, MyHome, Role, Todo } from './types';
 
 export type { Building, Role } from './types';
@@ -14,10 +15,24 @@ type Who = {
   unseen: number;
 };
 
-/** Who is asking. The login service checks the session, not only our cookie. */
+/** Who is asking, and whether they still have to give the code from their phone (two-step sign-in) */
+export const asking = cache(async () => {
+  const auth = (await db()).auth,
+    { user } = (await auth.getUser()).data;
+  if (!user) return null;
+  const code = user.factors?.find((f) => f.factor_type === 'totp' && f.status === 'verified')?.id ?? null;
+  return {
+    id: user.id,
+    email: user.email ?? '',
+    code,
+    wait: !!code && (await auth.getClaims()).data?.claims.aal !== 'aal2',
+  };
+});
+/** Who is asking. The login service checks the session, not only our cookie. With two steps, both must be done. */
 export const person = cache(async () => {
-  const { data } = await (await db()).auth.getUser();
-  return data.user ? { id: data.user.id, email: data.user.email ?? '' } : null;
+  const p = await asking();
+  if (p?.wait) redirect('/two-step');
+  return p;
 });
 
 /** Everyone who is signed in: a landlord's team or a tenant. One person can be both, and chooses in the settings. */
@@ -76,6 +91,22 @@ export const homes = cache(
 export const todo = cache(
   async () => check(await (await db()).rpc('todo', { p_account: (await me()).account.id })) as Todo,
 );
+
+/** Money that M-Pesa reported and nobody knows whose it is. None while the database does not know about tills */
+export const arrived = cache(async () => {
+  const m = await me();
+  if (!m.runs) return [];
+  const { data } = await (
+    await db()
+  )
+    .from('arrivals')
+    .select('id, code, amount, paid_on, ref, name, phone')
+    .eq('account_id', m.account.id)
+    .eq('state', 'open')
+    .order('created_at')
+    .limit(50);
+  return (data ?? []) as Arrived[];
+});
 
 export async function building(id?: string) {
   const all = await buildings();

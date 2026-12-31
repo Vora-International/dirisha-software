@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { addPayment } from '@/actions/money';
 import { findTenant, readMessage } from '@/lib/mpesa';
 import { kes } from '@/lib/format';
-import { Area, Check, Choice, Field, Form, Money } from '@/ui/kit';
+import { Amount } from '@/ui/amount';
+import { Area, Check, Choice, Field, Form } from '@/ui/kit';
 export type Who = {
   tenancy_id: string;
   label: string;
@@ -47,13 +48,14 @@ export function AddPayment({ who, chosen, today, many }: { who: Who[]; chosen: s
   return (
     <Form action={addPayment} label="Save payment">
       <input type="hidden" name="key" value={key} />
+      <Amount label="Amount" value={f.amount} onType={(amount) => up({ amount })} />
       <Area
         label="Paste the M-Pesa message"
         placeholder="TLK4H7X2QP Confirmed. You have received Ksh18,500.00 from…"
         onChange={(e) => paste(e.target.value)}
       />
-      <p className="read" role="status">
-        {said || 'Or fill it in by hand.'}
+      <p className={said ? 'read' : 'hide'} role="status">
+        {said}
       </p>
       <Choice
         label="Home"
@@ -79,24 +81,15 @@ export function AddPayment({ who, chosen, today, many }: { who: Who[]; chosen: s
           </option>
         ))}
       </Choice>
-      <div className="pair">
-        <Money
-          label="Amount"
-          name="amount"
-          value={f.amount}
-          onChange={(e) => up({ amount: e.target.value })}
-          required
-        />
-        <Field
-          label="Date"
-          name="paid_on"
-          type="date"
-          max={today}
-          value={f.paid_on}
-          onChange={(e) => up({ paid_on: e.target.value })}
-          required
-        />
-      </div>
+      <Field
+        label="Date"
+        name="paid_on"
+        type="date"
+        max={today}
+        value={f.paid_on}
+        onChange={(e) => up({ paid_on: e.target.value })}
+        required
+      />
       <div className="pair">
         <Choice label="How" name="method" value={f.method} onChange={(e) => up({ method: e.target.value })}>
           <option value="mpesa">M-Pesa</option>

@@ -78,6 +78,10 @@
 .btns > * {
   flex: 1 1 130px;
 }
+.btns .btn {
+  padding: 0 14px;
+  white-space: nowrap;
+}
 .btns .form,
 .btns .sender {
   display: grid;

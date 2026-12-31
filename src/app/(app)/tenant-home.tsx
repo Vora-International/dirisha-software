@@ -76,7 +76,7 @@ export async function TenantHome() {
               letter ? (
                 <>
                   <h2>Your tenancy may be cancelled</h2>
-                  <p>Pay today, or call {my.landlord.name} and agree on a day.</p>
+                  <p>Pay today, or call {my.landlord.name} and agree on a day. If not, a written notice may follow.</p>
                   <div className="btns">
                     <Link className="btn" href="/pay">
                       Pay now

@@ -36,7 +36,7 @@ export const db = cache(async () => {
 export const stranger = () =>
   createClient(env.url, env.key, { auth: { persistSession: false, autoRefreshToken: false } });
 
-/** The server's own key. Used for three things only: login links, slowing down guessing, and sending notices and reminders. */
+/** The server's own key. Only for what no person asks: login links, slowing down guessing, sending notices, and payments M-Pesa reports. */
 export const asServer = () =>
   createClient(env.url, env.secret, { auth: { persistSession: false, autoRefreshToken: false } });
 

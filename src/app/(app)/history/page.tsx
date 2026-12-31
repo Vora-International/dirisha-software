@@ -21,7 +21,7 @@ export default async function History({ searchParams }: PageProps<'/history'>) {
     ) as { id: number; at: string; who: string; what: string; about: string }[];
   return (
     <>
-      <Bar title="History" sub="Who changed what, and when. Nobody can edit this list" back="/settings" />
+      <Bar title="History" sub="Who changed what, and when" back="/settings" />
       <div className="card slim">
         {list.slice(0, 50).map((e) => (
           <Row

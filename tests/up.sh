@@ -9,5 +9,6 @@ sleep 5
 KEY() { node -e "const c=require('crypto'),b=o=>Buffer.from(JSON.stringify(o)).toString('base64url'),h=b({alg:'HS256',typ:'JWT'})+'.'+b({role:'$1'});console.log(h+'.'+c.createHmac('sha256','a-secret-only-for-tests-on-this-computer').update(h).digest('base64url'))"; }
 SUPABASE_URL=http://localhost:3099 SUPABASE_PUBLISHABLE_KEY=$(KEY anon) SUPABASE_SECRET_KEY=$(KEY service_role) APP_URL=http://localhost:3100 \
   SMTP_HOST=localhost SMTP_PORT=4465 SMTP_PASS=mail-test NODE_TLS_REJECT_UNAUTHORIZED=0 CRON_SECRET=cron-test \
+  DARAJA_URL=http://localhost:3099/daraja AT_URL=http://localhost:3099/at AT_KEY=at-test AT_USER=dirisha AT_FROM=DIRISHA WA_URL=http://localhost:3099/wa WA_TOKEN=wa-test WA_PHONE=1 \
   NODE_OPTIONS="--import $PWD/tests/push-here.mjs" setsid nohup npx next start -p 3100 > /tmp/dirisha-app.log 2>&1 &
 sleep 4; curl -s -o /dev/null -w "app %{http_code}\n" http://localhost:3100/sign-in

@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { addCost } from '@/actions/money';
 import { COST } from '@/lib/types';
-import { Choice, Field, Form, Go, Money } from '@/ui/kit';
+import { Amount } from '@/ui/amount';
+import { Choice, Field, Form, Go } from '@/ui/kit';
 export function AddCost({ all, now, today }: { all: { id: string; name: string }[]; now: string; today: string }) {
   const [round, setRound] = useState(0);
   return (
@@ -23,10 +24,8 @@ export function AddCost({ all, now, today }: { all: { id: string; name: string }
         </div>
       )}
     >
-      <div className="pair">
-        <Money label="Amount" name="amount" placeholder="6,200" required />
-        <Field label="Date" name="spent_on" type="date" max={today} defaultValue={today} required />
-      </div>
+      <Amount label="Amount" />
+      <Field label="Date" name="spent_on" type="date" max={today} defaultValue={today} required />
       <Choice label="What was it for?" name="kind" defaultValue="repair">
         {Object.entries(COST).map(([k, n]) => (
           <option key={k} value={k}>

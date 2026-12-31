@@ -1,0 +1,11 @@
+# Dirisha
+
+> Dirisha helps landlords in Kenya bill rent, water and electricity, see who has paid, and keep every home in one place. Caretakers read meters and check homes. Tenants see their bills, receipts and repairs.
+
+Most pages need a login. New landlords ask for early access on the website.
+
+## Pages
+
+- [Welcome](https://dirisha-system.vorainternational.com/welcome): what Dirisha is, and the login
+- [Website](https://dirisha.vorainternational.com): about the product
+- [Early access](https://dirisha.vorainternational.com/contact): ask for an account

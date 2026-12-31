@@ -194,3 +194,35 @@
 .auth:has(.btn[aria-busy='true']) :is(.shade, .spill) {
   opacity: 0.45;
 }
+/* two steps */
+.code {
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--soft);
+  text-align: center;
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+}
+.auth .code {
+  background: var(--card);
+}
+.code::placeholder {
+  color: var(--grey);
+  opacity: 0.6;
+}
+.scan {
+  width: 200px;
+  height: 200px;
+  margin: 4px auto;
+  padding: 12px;
+  border-radius: 20px;
+  background: #fff;
+}
+.key {
+  overflow-wrap: anywhere;
+  user-select: all;
+}

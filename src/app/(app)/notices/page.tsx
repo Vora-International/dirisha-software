@@ -35,23 +35,37 @@ export default async function Page() {
   return (
     <>
       <Bar title="Notices" back="/" />
-      <div className="card slim">
-        {l.map((n) => (
-          <Row
-            key={n.id}
-            href={n.href}
-            icon={ICON[n.kind] ?? 'bell'}
-            title={
-              <>
-                {n.title}
-                {n.seen_at ? null : <span className="tag new-tag">New</span>}
-              </>
-            }
-            sub={`${n.body ? n.body + ' ' : ''}${moment(n.at)}`}
-          />
-        ))}
-        {l.length ? null : <p className="none">Nothing new. Payments, repairs and reminders show up here.</p>}
-      </div>
+      {(
+        [
+          ['New', l.filter((n) => !n.seen_at)],
+          ['Earlier', l.filter((n) => n.seen_at)],
+        ] as const
+      ).map(([name, some]) =>
+        some.length ? (
+          <section className="card slim news" key={name}>
+            <h2>{name}</h2>
+            {some.map((n) => (
+              <Row
+                key={n.id}
+                href={n.href}
+                icon={ICON[n.kind] ?? 'bell'}
+                title={n.title}
+                sub={
+                  <>
+                    {n.body}
+                    <time dateTime={n.at}>{moment(n.at)}</time>
+                  </>
+                }
+              />
+            ))}
+          </section>
+        ) : null,
+      )}
+      {l.length ? null : (
+        <div className="card slim">
+          <p className="none">Nothing new. Payments, repairs and reminders show up here.</p>
+        </div>
+      )}
       {l.some((n) => !n.seen_at) ? <Seen /> : null}
     </>
   );

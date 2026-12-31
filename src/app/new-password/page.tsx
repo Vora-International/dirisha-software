@@ -1,9 +1,12 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { newPassword } from '@/actions/door';
+import { person } from '@/lib/session';
 import { Field, Form } from '@/ui/kit';
 import { Logo } from '@/ui/logo';
 export const metadata: Metadata = { title: 'New password' };
-export default function Page() {
+export default async function Page() {
+  if (!(await person())) redirect('/sign-in');
   return (
     <main className="narrow on-bg">
       <Logo />

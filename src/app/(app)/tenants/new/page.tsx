@@ -6,9 +6,24 @@ import { today } from '@/lib/format';
 import { building, buildings, homes, manager } from '@/lib/session';
 import type { Size } from '@/lib/types';
 import { Bar } from '@/ui/bar';
+import { Fill } from '@/ui/fill';
 import { Check, Field, Form, Go, Jump } from '@/ui/kit';
 import { Plate } from '@/ui/plate';
 export const metadata: Metadata = { title: 'Add tenants' };
+type Cell = [name: string, label: string, type: 'text' | 'tel' | 'email' | 'decimal'];
+const Cells = ({ u, l }: { u: { id: string; rent: number }; l: Cell[] }) =>
+  l.map(([k, label, type]) => (
+    <label key={k} className={'c-' + k}>
+      <span>{label}</span>
+      <input
+        name={`${k}:${u.id}`}
+        type={type === 'decimal' ? 'text' : type}
+        inputMode={type === 'decimal' ? 'decimal' : undefined}
+        autoComplete="off"
+        defaultValue={k === 'rent' ? u.rent : ''}
+      />
+    </label>
+  ));
 export default async function New({ searchParams }: PageProps<'/tenants/new'>) {
   await manager();
   const l = await homes(),
@@ -51,10 +66,7 @@ export default async function New({ searchParams }: PageProps<'/tenants/new'>) {
       ) : null}
       {units.length ? (
         <Form action={addTenants} label="Save tenants" className="bulk on-bg">
-          <p>
-            Leave empty homes blank. An email lets them get bills with one tap and have their own login. The meter
-            numbers are where counting begins.
-          </p>
+          <Fill homes={units.map((u) => ({ id: u.id, label: u.label }))} />
           <Field
             label="Count from"
             name="start_date"
@@ -70,37 +82,35 @@ export default async function New({ searchParams }: PageProps<'/tenants/new'>) {
               </legend>
               <input type="hidden" name="unit" value={u.id} />
               <input type="hidden" name={`label:${u.id}`} value={u.label} />
-              {(
-                [
-                  ['name', 'Name', 'text', true],
-                  ['phone', 'Phone', 'tel', true],
-                  ['email', 'Email', 'email', true],
-                  ['rent', 'Rent', 'decimal', true],
-                  ['deposit', 'Deposit', 'decimal', true],
-                  ['water_start', 'Water meter', 'decimal', u.has_water],
-                  ['power_start', 'Electricity meter', 'decimal', u.has_power],
-                  ['opening', 'Owes already', 'decimal', true],
-                ] as const
-              )
-                .filter((x) => x[3])
-                .map(([k, label, type]) => (
-                  <label key={k} className={'c-' + k}>
-                    <span>{label}</span>
-                    <input
-                      name={`${k}:${u.id}`}
-                      type={type === 'decimal' ? 'text' : type}
-                      inputMode={type === 'decimal' ? 'decimal' : undefined}
-                      autoComplete="off"
-                      defaultValue={k === 'rent' ? u.rent : ''}
-                    />
-                  </label>
-                ))}
-              {wifi ? (
-                <label className="tick">
-                  <span>Wi-Fi</span>
-                  <input type="checkbox" name={`wifi:${u.id}`} />
-                </label>
-              ) : null}
+              <Cells
+                u={u}
+                l={[
+                  ['name', 'Name', 'text'],
+                  ['phone', 'Phone', 'tel'],
+                  ['rent', 'Rent', 'decimal'],
+                ]}
+              />
+              <details>
+                <summary>Email, deposit and meters</summary>
+                <div>
+                  <Cells
+                    u={u}
+                    l={[
+                      ['email', 'Email', 'email'],
+                      ['deposit', 'Deposit', 'decimal'],
+                      ['opening', 'Owes already', 'decimal'],
+                      ...(u.has_water ? [['water_start', 'Water meter', 'decimal'] as Cell] : []),
+                      ...(u.has_power ? [['power_start', 'Electricity meter', 'decimal'] as Cell] : []),
+                    ]}
+                  />
+                  {wifi ? (
+                    <label className="tick">
+                      <span>Wi-Fi</span>
+                      <input type="checkbox" name={`wifi:${u.id}`} />
+                    </label>
+                  ) : null}
+                </div>
+              </details>
             </fieldset>
           ))}
           <Check name="invite" label="Invite everyone with an email to their own login" />

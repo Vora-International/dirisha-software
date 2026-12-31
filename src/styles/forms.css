@@ -19,7 +19,7 @@
 .fld > small {
   padding-left: 3px;
 }
-:is(.fld, .bulk label) :is(input, select, textarea),
+:is(.fld, .bulk fieldset label) :is(input, select, textarea),
 .in {
   width: 100%;
   min-width: 0;
@@ -30,7 +30,7 @@
   padding: 12px 16px;
   font-size: 16px;
 }
-.on-bg :is(.fld, .bulk label) :is(input, select, textarea),
+.on-bg :is(.fld, .bulk fieldset label) :is(input, select, textarea),
 .auth .fld input,
 .in.on-bg {
   background: var(--card);

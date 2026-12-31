@@ -89,10 +89,36 @@ Tenants see the name of the building and of the landlord, not ours. Answers go t
 
 `src/styles` has one file for each part, put together by `src/app/app.css`. All colours are variables in `base.css`, once for the day and once for the night. The houses have a day and a night picture as well, so dark mode is a real evening and not a grey day. No style is written into the HTML, because the security policy does not allow it.
 
+## M-Pesa
+
+```mermaid
+flowchart LR
+  T["Tenant pays<br/>till or paybill"] --> S["Safaricom"]
+  S -->|"secret address"| R["api/paid"]
+  R --> M["money_in<br/>each code once"]
+  M --> H{"Whose is it?"}
+  H -->|"account number,<br/>or a proof with this code"| P["Payment and receipt"]
+  H -->|"not clear"| W["Waits in To do"]
+  W -->|"one tap"| P
+```
+
+`connectTill` in `src/actions/launch.ts` registers an address with a long random part for each till. The keys of Safaricom are used for that and thrown away. Only the server may call `money_in`, and `arrivals` keeps every message, so nothing is lost when no home fits.
+
+## Texts
+
+`src/lib/text.ts` is the third way out of `notices`: WhatsApp first, SMS when that fails. The database decides who gets a text: only when the owner switched it on, only bills, reminders and receipts, at most six a month for each tenant.
+
+## Two steps
+
+Supabase keeps the second factor. `private.whole` sits inside the functions that every rule uses, so a password alone reads nothing once a second step is on, also outside the app.
+
+## Search engines
+
+Only `/welcome` may be found. Every other page answers with `noindex`, also bills opened from a private link.
+
 ## Later
 
-| Step                                      | Where it fits                                                 |
-| ----------------------------------------- | ------------------------------------------------------------- |
-| M-Pesa payments that arrive by themselves | A route that receives Daraja messages and calls `add_payment` |
-| Bills and reminders by WhatsApp           | A third way out in `src/lib/notify.ts`                        |
-| eTIMS invoices                            | After `make_bills`                                            |
+| Step                                    | Where it fits                                          |
+| --------------------------------------- | ------------------------------------------------------ |
+| A payment request on the tenant's phone | Next to the amount on `/pay`, with the same `money_in` |
+| eTIMS invoices                          | After `make_bills`                                     |
