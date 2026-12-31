@@ -82,8 +82,8 @@
   color: var(--part);
 }
 .tag.due {
-  background: var(--lateb);
-  color: var(--redtx);
+  background: var(--soft);
+  color: var(--ink);
 }
 .tag.late,
 .tag.sent {

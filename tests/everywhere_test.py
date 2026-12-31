@@ -26,6 +26,9 @@ with app() as B:
             x.sign_in(who + '@test.ke')
         for path in pages:
             x.go(path)
+            # the colour of a state never changes the size of what carries it
+            big = x.g.evaluate("[...document.querySelectorAll('.tag, .plate')].filter(e => e.offsetHeight > 70).length")
+            T(f'labels keep their size: {who} {path[:40]}', big == 0, big)
             for w, h in SCREENS:
                 x.g.set_viewport_size(dict(width=w, height=h))
                 x.g.wait_for_timeout(60)

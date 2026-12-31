@@ -232,7 +232,7 @@ with app() as B:
     T('it is a payment now, with a receipt', until(lambda: one("select amount::int from public.payments where reference = 'TLK9B2M5RT'") == 15000))
     T('the receipt reaches her', until(lambda: any('eceipt' in m['subject'] for m in mails('b2@test.ke'))), [m['subject'] for m in mails('b2@test.ke')])
     mercy.go('/')
-    T('a part came in: the card says so', t.locator('.due.part').count() == 1 and '15,000 paid' in t.locator('.due').inner_text(), t.locator('.due').inner_text())
+    T('a part came in: the card says so', t.locator('.sumcard.part').count() == 1 and '15,000 paid' in t.locator('.sumcard').inner_text(), t.locator('.sumcard').inner_text())
     T('no red letter in the first weeks', t.locator('.letter').count() == 0)
     do("update public.bills set due_on = private.today() - 22")
     mercy.go('/').say('22 days late')
