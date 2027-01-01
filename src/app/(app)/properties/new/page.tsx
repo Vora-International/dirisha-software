@@ -2,8 +2,7 @@ import type { Metadata } from 'next';
 import { addBuilding } from '@/actions/homes';
 import { buildings, manager } from '@/lib/session';
 import { Bar } from '@/ui/bar';
-import { Form } from '@/ui/kit';
-import { Pay, Plan, Prices } from '@/ui/property-fields';
+import { NewProperty } from '@/ui/property-fields';
 export const metadata: Metadata = { title: 'New property' };
 export default async function New() {
   await manager();
@@ -12,11 +11,7 @@ export default async function New() {
     <>
       <Bar title="New property" back="/properties" />
       <div className="on-bg slim">
-        <Form action={addBuilding} label="Add property" kind="y">
-          <Plan />
-          <Prices b={last} />
-          <Pay b={last} />
-        </Form>
+        <NewProperty action={addBuilding} last={last} />
       </div>
     </>
   );

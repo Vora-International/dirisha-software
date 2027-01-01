@@ -242,10 +242,10 @@ export async function TenantHome() {
               />
             )}
             <Row
+              href="/my-home"
               icon="key"
               title={`Home ${my.label}, ${my.building.name}`}
               sub={`${SIZE[my.size]}, rent ${num(my.rent)}. ${my.landlord.name}`}
-              end={<a href={`tel:${my.landlord.phone.replace(/[^\d+]/g, '')}`}>{my.landlord.phone}</a>}
             />
           </section>
           {places.length > 1 ? (

@@ -48,9 +48,13 @@ export async function CaretakerHome() {
             {all.length ? (
               <section className="card">
                 <small>Meters for {monthName(period)}</small>
-                <p className="big num">
-                  {rooms - left} of {rooms}
-                </p>
+                {rooms ? (
+                  <p className="big num">
+                    {rooms - left} of {rooms}
+                  </p>
+                ) : (
+                  <p className="big">Nothing to read</p>
+                )}
                 <div className="list">
                   {read.map(({ b, rooms, left }) => (
                     <Row
@@ -58,7 +62,13 @@ export async function CaretakerHome() {
                       href={`/readings?b=${b.id}`}
                       title={b.name}
                       sub={
-                        !rooms.length ? 'No tenants yet' : left.length ? `Next is home ${left[0][0].label}` : 'All read'
+                        !rooms.length
+                          ? live.some((h) => h.building === b.id && h.state !== 'empty')
+                            ? 'No meters'
+                            : 'No tenants yet'
+                          : left.length
+                            ? `Next is home ${left[0][0].label}`
+                            : 'All read'
                       }
                       end={
                         rooms.length ? (

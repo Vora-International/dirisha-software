@@ -273,3 +273,12 @@
 .money .tri3 {
   margin-top: 16px;
 }
+@media (max-width: 350px) {
+  .sumcard .foot {
+    flex-wrap: wrap;
+  }
+  .sumcard .btn {
+    flex: 1 0 auto;
+    padding: 0 16px;
+  }
+}

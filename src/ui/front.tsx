@@ -77,7 +77,18 @@ export function Facade({ kind, homes }: { kind: Kind; homes: HomeNow[] }) {
 }
 
 /** The first thing a landlord sees: how many have paid, the building, a search, and who is still to pay */
-export function Front({ places, homes, children }: { places: Place[]; homes: HomeNow[]; children: ReactNode }) {
+export function Front({
+  places,
+  homes,
+  bill,
+  children,
+}: {
+  places: Place[];
+  homes: HomeNow[];
+  /** Homes without a bill for this month, and the name of the month */
+  bill: { ids: string[]; month: string };
+  children: ReactNode;
+}) {
   const [id, setId] = useState(places[0].id),
     [q, setQ] = useState(''),
     place = places.find((p) => p.id === id) ?? places[0],
@@ -86,13 +97,23 @@ export function Front({ places, homes, children }: { places: Place[]; homes: Hom
     lived = here.filter((h) => h.tenant),
     open = lived.filter((h) => (h.owed ?? 0) > 0),
     due = open.reduce((a, h) => a + (h.owed ?? 0), 0),
-    paid = lived.length - open.length,
+    billed = lived.filter((h) => h.state !== 'new' || (h.owed ?? 0) > 0),
+    paid = billed.length - open.length,
+    waits = here.filter((h) => bill.ids.includes(h.id)).length,
     owing = [...open].sort((a, b) => (b.late ?? 0) - (a.late ?? 0) || (b.owed ?? 0) - (a.owed ?? 0)),
     found = search(homes, names, q);
   const list = (
     <>
       <div className="hh">
-        <h2>{owing.length ? 'Still to pay' : 'Everyone has paid'}</h2>
+        <h2>
+          {owing.length
+            ? 'Still to pay'
+            : !lived.length
+              ? 'Who lives here?'
+              : waits
+                ? `${waits} ${waits === 1 ? 'home' : 'homes'} to bill`
+                : 'Everyone has paid'}
+        </h2>
         {owing.length ? <Link href="/reports?r=owe">See all</Link> : null}
       </div>
       {owing.slice(0, 4).map((h) => homeRow(h, true, h.tenant ? `Home ${h.label}` : undefined))}
@@ -105,7 +126,22 @@ export function Front({ places, homes, children }: { places: Place[]; homes: Hom
           />
         </div>
       ) : (
-        <p>{lived.length ? 'Nobody to chase this month.' : 'Add your tenants to begin.'}</p>
+        <>
+          <p>
+            {!lived.length
+              ? 'Add your tenants. Then their bills start here.'
+              : waits
+                ? `Read the meters, then make the ${bill.month} bills.`
+                : 'Nobody to chase this month.'}
+          </p>
+          {!lived.length || waits ? (
+            <div className="btns">
+              <Link className="btn y" href={lived.length ? `/properties/${place.id}` : `/tenants/new?b=${place.id}`}>
+                {lived.length ? 'Go to the bills' : 'Add tenants'}
+              </Link>
+            </div>
+          ) : null}
+        </>
       )}
     </>
   );
@@ -125,10 +161,24 @@ export function Front({ places, homes, children }: { places: Place[]; homes: Hom
         )}
         <div className="count">
           <p className="num">
-            {paid} <span>of {lived.length}</span>
+            {billed.length ? (
+              <>
+                {paid} <span>of {billed.length}</span>
+              </>
+            ) : (
+              <>
+                {here.length} <span>{here.length === 1 ? 'home' : 'homes'}</span>
+              </>
+            )}
           </p>
           <p>
-            {due ? `have paid. KSh ${num(Math.round(due))} to come` : lived.length ? 'have paid' : 'No tenants yet'}
+            {due
+              ? `have paid. KSh ${num(Math.round(due))} to come`
+              : billed.length
+                ? 'have paid'
+                : lived.length
+                  ? `${lived.length} lived in. No bills yet`
+                  : 'No tenants yet'}
           </p>
         </div>
         <div className="view">
@@ -136,16 +186,18 @@ export function Front({ places, homes, children }: { places: Place[]; homes: Hom
         </div>
         <aside className="card owing desk">{list}</aside>
       </section>
-      <label className="seek">
-        <Icon name="find" />
-        <input
-          type="search"
-          aria-label="Find a tenant or a home"
-          placeholder={homes.length > 1 ? 'Find a tenant or a home' : 'Find a tenant'}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-      </label>
+      {homes.some((h) => h.tenant) ? (
+        <label className="seek">
+          <Icon name="find" />
+          <input
+            type="search"
+            aria-label="Find a tenant or a home"
+            placeholder={homes.length > 1 ? 'Find a tenant or a home' : 'Find a tenant'}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </label>
+      ) : null}
       {q.trim() ? (
         <div className="card" role="status">
           {found.slice(0, 40).map((h) => homeRow(h, true, `Home ${h.label}, ${names[h.building]}`))}

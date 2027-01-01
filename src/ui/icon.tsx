@@ -1,6 +1,7 @@
 const P: Record<string, string> = {
   drop: 'M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z',
   bolt: 'M13 3L6 13h5l-1 8 7-10h-5z',
+  down: 'M6 9l6 6 6-6',
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   build: 'M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3',
   inbox: 'M4 13l3-8h10l3 8v6H4zM4 13h5l1 2h4l1-2h5',

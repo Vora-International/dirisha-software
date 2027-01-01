@@ -313,3 +313,9 @@ h3,
 .b-mut {
   background: var(--grey);
 }
+.line {
+  white-space: nowrap;
+}
+[hidden] {
+  display: none !important;
+}

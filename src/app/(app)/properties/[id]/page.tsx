@@ -53,7 +53,9 @@ async function Bills({ id, m }: { id: string; m: string }) {
         title="Made"
         sub={
           bills.length
-            ? `Water ${units(sum(bills, (x) => x.water_units ?? 0))}, electricity ${units(sum(bills, (x) => x.power_units ?? 0))} units`
+            ? wants.length
+              ? `Water ${units(sum(bills, (x) => x.water_units ?? 0))}, electricity ${units(sum(bills, (x) => x.power_units ?? 0))} units`
+              : 'Rent only'
             : `None for ${monthName(m)} yet`
         }
         end={`${bills.length} of ${lived.length}`}
@@ -64,10 +66,10 @@ async function Bills({ id, m }: { id: string; m: string }) {
           href={`/readings?b=${id}&m=${m}`}
           icon="meter"
           title={`${lacks.length} ${lacks.length === 1 ? 'home needs' : 'homes need'} a reading`}
-          sub={lacks
+          sub={`Home ${lacks
             .slice(0, 8)
             .map((h) => h.label)
-            .join(', ')}
+            .join(', ')}`}
         />
       ) : null}
       {ready > 0 ? (
@@ -101,11 +103,20 @@ export default async function Property({ params, searchParams }: PageProps<'/pro
   const l = (await homes()).filter((h) => h.building === id),
     late = sum(l, (h) => h.late ?? 0),
     owed = sum(l, (h) => Math.max(0, h.owed ?? 0)),
-    empty = l.filter((h) => h.state === 'empty').length;
+    empty = l.filter((h) => h.state === 'empty').length,
+    bare = empty === l.length;
   return (
     <>
       <Bar title={b.name} sub={[KIND[b.kind], b.place].filter(Boolean).join(', ')} back="/properties" />
-      {user.runs ? (
+      {user.runs && bare ? (
+        <div className="card start">
+          <h2>Who lives here?</h2>
+          <p>Add your tenants. Then the bills start here.</p>
+          <Go href={`/tenants/new?b=${id}`} kind="y" icon="plus">
+            Add tenants
+          </Go>
+        </div>
+      ) : user.runs ? (
         <div className="kpis">
           <div>
             <small>Rent a month</small>
@@ -136,7 +147,7 @@ export default async function Property({ params, searchParams }: PageProps<'/pro
       <Street kind={b.kind} homes={l} money={user.runs} />
       {user.runs ? (
         <div className="cols">
-          <Bills id={id} m={month((await searchParams).m as string) ?? today().slice(0, 7)} />
+          {bare ? null : <Bills id={id} m={month((await searchParams).m as string) ?? today().slice(0, 7)} />}
           <section className="card noprint">
             <Row
               href={`/properties/${id}/edit`}
@@ -144,7 +155,7 @@ export default async function Property({ params, searchParams }: PageProps<'/pro
               title="Prices, payment and reminders"
               sub="Water, electricity, Wi-Fi, till or paybill"
             />
-            {empty ? (
+            {empty && !bare ? (
               <Row
                 href={`/tenants/new?b=${id}`}
                 icon="user"
@@ -164,11 +175,13 @@ export default async function Property({ params, searchParams }: PageProps<'/pro
           .
         </p>
       )}
-      <div className="btns phone">
-        <Go href={`/readings?b=${id}`} kind="quiet" icon="camera">
-          Read the meters
-        </Go>
-      </div>
+      {bare || !(Number(b.water_price) || Number(b.power_price)) ? null : (
+        <div className="btns phone">
+          <Go href={`/readings?b=${id}`} kind="quiet" icon="camera">
+            Read the meters
+          </Go>
+        </div>
+      )}
     </>
   );
 }

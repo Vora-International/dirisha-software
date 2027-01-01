@@ -53,27 +53,29 @@ export function Street({ kind, homes, money }: { kind: Kind; homes: HomeNow[]; m
     Array.from({ length: n }, (_, i) => <i key={i} className={'bay c' + ((from + i) % 5)} />);
   return (
     <>
-      <div className="chips noprint" role="group" aria-label="Show only">
-        <button
-          type="button"
-          aria-pressed={only === 'all' && size === 'all'}
-          onClick={() => (setOnly('all'), setSize('all'))}
-        >
-          All {homes.length}
-        </button>
-        {(Object.keys(STATE) as State[]).filter(count).map((s) => (
-          <button key={s} type="button" aria-pressed={only === s} onClick={() => setOnly(only === s ? 'all' : s)}>
-            {STATE[s]} {count(s)}
+      {homes.length > 3 && homes.some((h) => h.tenant) ? (
+        <div className="chips noprint" role="group" aria-label="Show only">
+          <button
+            type="button"
+            aria-pressed={only === 'all' && size === 'all'}
+            onClick={() => (setOnly('all'), setSize('all'))}
+          >
+            All {homes.length}
           </button>
-        ))}
-        {sizes.length > 1
-          ? sizes.map((z) => (
-              <button key={z} type="button" aria-pressed={size === z} onClick={() => setSize(size === z ? 'all' : z)}>
-                {SIZE[z]} {homes.filter((h) => h.size === z).length}
-              </button>
-            ))
-          : null}
-      </div>
+          {(Object.keys(STATE) as State[]).filter(count).map((s) => (
+            <button key={s} type="button" aria-pressed={only === s} onClick={() => setOnly(only === s ? 'all' : s)}>
+              {STATE[s]} {count(s)}
+            </button>
+          ))}
+          {sizes.length > 1
+            ? sizes.map((z) => (
+                <button key={z} type="button" aria-pressed={size === z} onClick={() => setSize(size === z ? 'all' : z)}>
+                  {SIZE[z]} {homes.filter((h) => h.size === z).length}
+                </button>
+              ))
+            : null}
+        </div>
+      ) : null}
       <div className="seg on-bg phone noprint" role="group" aria-label="Show as">
         {(['map', 'list'] as const).map((l) => (
           <button key={l} type="button" aria-pressed={look === l} onClick={() => setLook(l)}>
@@ -120,7 +122,7 @@ export function Street({ kind, homes, money }: { kind: Kind; homes: HomeNow[]; m
               </div>
             )}
           </div>
-          <div className="key">
+          <div className="key" hidden={homes.every((h) => !h.tenant)}>
             <span>
               <i className="on" />
               Paid

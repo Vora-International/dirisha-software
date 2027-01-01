@@ -306,7 +306,7 @@ const MAKE: Record<ReportName, (v: View) => Report> = {
     });
     return {
       kpis: [
-        { name: 'Billed', value: whole(s.billed), sub: `${v.bills.length} bills` },
+        { name: 'Billed', value: whole(s.billed), sub: `${v.bills.length} ${v.bills.length === 1 ? 'bill' : 'bills'}` },
         { name: 'Collected', value: whole(s.got), sub: `${pct(s.got, s.billed)}% of the bills`, tone: 'grn' },
         {
           name: 'Not collected',

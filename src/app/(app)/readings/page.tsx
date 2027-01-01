@@ -38,7 +38,11 @@ export default async function Page({ searchParams }: PageProps<'/readings'>) {
       ) : (
         <div className="card empty-state">
           <h2>No meters here</h2>
-          <p>Set a water or electricity price for the property, and tick the meters on each home.</p>
+          <p>
+            {user.runs
+              ? 'Add a water or electricity price to the property. Then the meters show up here.'
+              : 'Nothing to read at this property.'}
+          </p>
         </div>
       )}
     </>

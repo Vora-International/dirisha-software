@@ -14,10 +14,10 @@ const size = z.enum(Object.keys(SIZE) as [Size, ...Size[]], 'Please choose the k
 const kind = z.enum(Object.keys(KIND) as [Kind, ...Kind[]], 'Please choose the kind of property.');
 const flag = z.preprocess((x) => x === 'on', z.boolean());
 const prices = {
-  water_price: v.money('the water price'),
-  power_price: v.money('the electricity price'),
+  water_price: v.maybeMoney('the water price').transform((x) => x ?? 0),
+  power_price: v.maybeMoney('the electricity price').transform((x) => x ?? 0),
   wifi_price: v.maybeMoney('the Wi-Fi price').transform((x) => x ?? 0),
-  service_fee: v.money('the service charge'),
+  service_fee: v.maybeMoney('the service charge').transform((x) => x ?? 0),
   service_name: v.text('a name for the service charge', 2, 40),
   due_day: v.whole('the day rent is due (1 to 28)', 1, 28),
 };

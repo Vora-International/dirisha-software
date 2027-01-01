@@ -139,7 +139,8 @@ export function Money({
     roll(reel.current!, got, got);
     setSaid('');
   };
-  const marks = n > 1 ? [0, 1, 2, 3].map((i) => days[Math.round((i / 3) * (n - 1))][0]) : [];
+  const marks =
+    n > 3 ? [0, 1, 2, 3].map((i) => days[Math.round((i / 3) * (n - 1))][0]) : n > 1 ? [days[0][0], days[n - 1][0]] : [];
   return (
     <section className="card money">
       <div className="hh">
@@ -161,7 +162,7 @@ export function Money({
       <p className="num">{said || usual}</p>
       {view === 'mon' ? (
         <Chart c={six} title="Collected each month" />
-      ) : (
+      ) : !got ? null : (
         <div
           className="flow"
           ref={flow}
@@ -209,7 +210,7 @@ export function Money({
         </span>
         <span>
           <small>Late</small>
-          <b className="num red">{num(Math.round(late))}</b>
+          <b className={'num ' + (late ? 'red' : '')}>{num(Math.round(late))}</b>
         </span>
       </span>
     </section>
