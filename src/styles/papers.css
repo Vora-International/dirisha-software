@@ -87,7 +87,7 @@
   color: var(--grey);
 }
 .sums {
-  width: min(290px, 72%);
+  width: min(290px, 100%);
   margin: 12px 0 8px auto;
 }
 .sums.wide {
@@ -110,7 +110,7 @@
   border-top: 1.5px solid var(--ink);
   margin-top: 7px;
   padding-top: 11px;
-  font-size: 20px;
+  font-size: clamp(17px, 4.9vw, 20px);
   font-weight: 600;
   letter-spacing: -0.02em;
 }

@@ -29,7 +29,7 @@ export default async function Page({ searchParams }: PageProps<'/bills'>) {
                 href={`/p/${b.token}`}
                 icon="file"
                 title={monthName(b.period)}
-                sub={`${paperNo('bill', b.number)}, ${b.left > 0 ? `${kes(b.left)} to pay by ${shortDay(b.due)}` : 'paid'}`}
+                sub={`${paperNo('bill', b.number)}, ${b.left > 0 ? (b.left < b.total ? `${num(b.left)} left` : 'not yet') : 'paid'}`}
                 end={num(b.total)}
               />
             ))

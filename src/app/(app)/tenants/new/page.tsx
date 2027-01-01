@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { addTenants } from '@/actions/tenants';
 import { check } from '@/lib/act';
 import { db } from '@/lib/db';
-import { today } from '@/lib/format';
+import { num, today } from '@/lib/format';
 import { building, buildings, homes, manager } from '@/lib/session';
 import type { Size } from '@/lib/types';
 import { Bar } from '@/ui/bar';
@@ -20,7 +20,7 @@ const Cells = ({ u, l }: { u: { id: string; rent: number }; l: Cell[] }) =>
         type={type === 'decimal' ? 'text' : type}
         inputMode={type === 'decimal' ? 'decimal' : undefined}
         autoComplete="off"
-        defaultValue={k === 'rent' ? u.rent : ''}
+        defaultValue={k === 'rent' ? num(u.rent) : ''}
       />
     </label>
   ));

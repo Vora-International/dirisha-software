@@ -38,7 +38,7 @@ export default async function Page() {
           {b.pay_bank ? <p className="note bank">{b.pay_bank}</p> : null}
           {b.pay_number || b.pay_bank ? null : (
             <p>
-              Ask {my.landlord.name} how to pay: {my.landlord.phone}.
+              Ask {my.landlord.name} how to pay: <span className="line">{my.landlord.phone}</span>
             </p>
           )}
           <p className="gap">Your money goes straight to {my.landlord.name}. Dirisha never holds it.</p>

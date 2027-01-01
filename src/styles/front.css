@@ -9,8 +9,8 @@
   display: block;
   position: relative;
   overflow: hidden;
-  height: 34dvh;
-  min-height: 200px;
+  height: 21dvh;
+  min-height: 140px;
   margin: 0 -20px;
   border-radius: 0 0 34px 34px;
 }
@@ -387,5 +387,15 @@
   .pair,
   .swap {
     grid-template-columns: 1fr;
+  }
+}
+
+/* on a phone the building at dusk, not half a door */
+@media (max-width: 959px) {
+  .auth .pic {
+    background: #0f1d46 url(/img/dusk.webp) 88% 42% / cover;
+  }
+  .auth .sc {
+    display: none;
   }
 }

@@ -14,7 +14,7 @@ export default async function Page({ searchParams }: PageProps<'/issues'>) {
     const { my } = await tenant();
     return (
       <>
-        <Bar title="Repairs" sub="Something broken, or a complaint" />
+        <Bar title="Repairs" sub="Anything broken or wrong" />
         {my.ended ? null : <NewIssue homes={[{ id: my.unit, name: my.label }]} open={open} />}
         <div className="cols gap">
           {my.issues.map((i) => (

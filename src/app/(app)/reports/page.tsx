@@ -29,6 +29,19 @@ export default async function Page({ searchParams }: PageProps<'/reports'>) {
         </div>
       </>
     );
+  if (!k.bills.length && !k.costs.length)
+    return (
+      <>
+        <Bar title="Reports" />
+        <div className="card empty-state">
+          <h2>Your reports start with your first bill</h2>
+          <p>Rent, water, electricity, costs and who pays on time show up here by themselves.</p>
+          <Go href={k.units.length ? '/properties' : '/properties/new'} kind="y">
+            Go to my properties
+          </Go>
+        </div>
+      </>
+    );
   const last = latest(k),
     str = (x: unknown) => (typeof x === 'string' ? x.slice(0, 40) : '');
   return (

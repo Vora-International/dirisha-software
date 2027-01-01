@@ -75,6 +75,28 @@ OUT = """() => {
 }"""
 
 
+# a button whose words are cut off, and a box that has the colour of what it lies on
+BAD = '''() => {
+  const shown = (e) => e.checkVisibility({ opacityProperty: true }) && e.getBoundingClientRect().width > 1, bg = (e) => getComputedStyle(e).backgroundColor, out = [];
+  for (const b of document.querySelectorAll('.btn')) {
+    if (!shown(b)) continue;
+    const q = b.getBoundingClientRect();
+    for (const s of b.querySelectorAll(':scope > span, :scope > svg')) {
+      const r = s.getBoundingClientRect();
+      if (r.left < q.left + 2 || r.right > q.right - 2) { out.push('cut: ' + b.innerText.trim().slice(0, 40)); break; }
+    }
+    if (b.scrollWidth > b.clientWidth + 1) out.push('cut: ' + b.innerText.trim().slice(0, 40));
+  }
+  for (const e of document.querySelectorAll('.fld :is(input, select, textarea)')) {
+    if (!shown(e)) continue;
+    let p = e.parentElement;
+    while (p && /rgba\\(0, 0, 0, 0\\)|transparent/.test(bg(p)) && p.tagName !== 'BODY') p = p.parentElement;
+    if (p && bg(p) === bg(e) && getComputedStyle(e).borderTopWidth === '0px') out.push('unseen: ' + (e.name || e.id));
+  }
+  return out.slice(0, 5);
+}'''
+
+
 class Person:
     """Somebody with their own browser."""
 
@@ -152,6 +174,8 @@ class Person:
     def fits(self, name):
         seen = self.g.evaluate(OUT)
         T('fits: ' + name, not seen, seen)
+        bad = self.g.evaluate(BAD)
+        T('reads: ' + name, not bad, bad)
 
     def shot(self, name):
         if SHOTS:

@@ -44,17 +44,35 @@ with app() as B:
 
     # ───────────── a property with four kinds of homes ─────────────
     peter.fits('new property')
-    peter.fill(name='Jacaranda Court', place='Magadi Road, Ongata Rongai', floors='2', each='4')
+    peter.press('Next')
+    T('the first step waits for a name', g.locator('.step:not([hidden]) [name=name]').count() == 1)
+    peter.fill(name='Jacaranda Court', place='Magadi Road, Ongata Rongai').press('Next')
+    peter.fits('how many homes')
+    peter.fill(floors='2', each='4').say('8 homes, A1 to B4')
+    peter.press('Next').press('Different sizes')
+    peter.fits('rents')
     plan = g.locator('.plan select')
     for i, size in enumerate(('1br', '1br', '2br', '3br')):
         plan.nth(i).select_option(size)
     peter.fill(**{'rent:1br': '18,500', 'rent:2br': '26000', 'rent:3br': '38000'})
+    peter.press('Back a step')
+    T('going back keeps the answers', g.input_value('[name=each]') == '4')
+    peter.press('Next').press('Next')
+    peter.fits('how tenants pay')
+    g.locator('.more > summary').click()
     peter.fill(water_price='150', power_price='28', wifi_price='1500', service_fee='300', due_day='5', pay_kind='till', pay_number='654321', pay_bank='Test Bank, Rongai')
     peter.press('Add property')
     g.wait_for_url('**/tenants/new**')
     units = {u['label']: u for u in sql('select id, label, size, floor, rent::int rent from public.units')}
     T('eight homes, each with its kind and rent', sorted(units) == ['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4'] and units['B4']['size'] == '3br' and units['B4']['rent'] == 38000 and units['B1']['floor'] == 1, units)
     H = {k: v['id'] for k, v in units.items()}
+    for path in ('/', '/properties', f'/home/{H["A1"]}', '/reports', '/todo', '/add', '/settings', '/readings'):
+        peter.go(path).fits('a new landlord, ' + path[:12])
+    peter.go('/').say('No tenants yet')
+    T('nobody has paid when nobody lives here', 'Everyone has paid' not in peter.text())
+    peter.go('/properties').g.get_by_text('Jacaranda Court').first.click()
+    peter.g.get_by_role('link', name='Add tenants').first.click()
+    g.wait_for_url('**/tenants/new**')
 
     # ───────────── tenants, all on one page ─────────────
     peter.fits('add tenants')
@@ -73,6 +91,11 @@ with app() as B:
     peter.press('Save tenants')
     g.wait_for_url(lambda u: '/tenants/new' not in u)
     T('seven tenants in one go', one('select count(*)::int from public.tenancies') == 7)
+    peter.go("/").say("homes to bill")
+    T('nobody has paid before there is a bill', 'veryone has paid' not in peter.text() and 'have paid' not in peter.text(), peter.text()[:400])
+    peter.fits('tenants, no bills')
+    peter.go('/properties').g.get_by_text('Jacaranda Court').first.click()
+    g.wait_for_url('**/properties/*')
     ten = {r['label']: r['id'] for r in sql('select u.label, t.id from public.tenancies t join public.units u on u.id = t.unit_id')}
     B1 = one('select id from public.buildings')
 
@@ -447,7 +470,7 @@ with app() as B:
     T('no readings from another website', send(joseph, headers={'origin': 'https://evil.example'}).status == 403)
     T('signing out from another website does nothing', rival.g.request.post(APP + '/sign-out', headers={'origin': 'https://evil.example'}, max_redirects=0).status == 403)
     # the forms of the landlord, sent by the rival with the landlord's numbers in them
-    rival.go('/properties/new').fill(name='Acacia House', floors='1', each='1', **{'rent:1br': '9000'}, water_price='0', power_price='0').press('Add property')
+    rival.go('/properties/new').fill(name='Acacia House').press('Next').fill(floors='1', each='1').press('Next').fill(**{'rent:1br': '9000'}).press('Next').press('Add property')
     r.wait_for_url('**/tenants/new**')
     mine = one("select u.id from public.units u join public.buildings b on b.id = u.building_id where b.name = 'Acacia House'")
     rival.go(f'/home/{mine}').press('Edit home')

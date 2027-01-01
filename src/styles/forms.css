@@ -35,6 +35,9 @@
 .in.on-bg {
   background: var(--card);
 }
+.on-bg .card .fld :is(input, select, textarea) {
+  background: var(--bg);
+}
 textarea {
   resize: vertical;
   min-height: 92px;
@@ -101,6 +104,7 @@ select {
   display: block;
 }
 .sheet {
+  text-align: left;
   border: 0;
   padding: 0;
   margin: auto;
@@ -182,4 +186,100 @@ select {
 .read {
   font-size: 15px;
   margin-top: -8px;
+}
+
+/* a long form in steps */
+.wiz:not(.end) .form > .btn:not(.on) {
+  display: none;
+}
+.step {
+  display: grid;
+  gap: 14px;
+}
+.step[hidden] {
+  display: none;
+}
+.step h2 {
+  font-size: 30px;
+  margin: -8px 0 4px;
+  outline: 0;
+}
+.wiz > .linkbtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px auto 0;
+  text-decoration: none;
+  color: var(--mut);
+}
+.wiz .linkbtn .ico {
+  width: 18px;
+}
+.wiz .seg.on-bg {
+  margin: 0;
+}
+.lbl {
+  font-size: 14px;
+  color: var(--mut);
+}
+.more > summary {
+  padding: 10px 2px;
+  color: var(--mut);
+  cursor: pointer;
+}
+.more > .form {
+  padding-top: 8px;
+}
+.fill > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  list-style: none;
+  cursor: pointer;
+}
+.fill > summary::-webkit-details-marker {
+  display: none;
+}
+.fill > summary > span {
+  flex: 1;
+}
+.fill > summary :is(strong, small) {
+  display: block;
+  font-weight: 500;
+}
+.fill > summary small {
+  font-weight: 400;
+}
+.fill[open] > summary .ico {
+  transform: rotate(180deg);
+}
+.start {
+  margin-bottom: 14px;
+}
+.start p {
+  margin: 6px 0 16px;
+}
+.also .row {
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.also .row strong {
+  font-weight: 400;
+}
+
+.bulk > .fill > summary {
+  width: 100%;
+  padding: 0;
+  color: inherit;
+}
+.bulk > .fill:not([open]) {
+  padding-block: 16px;
+}
+
+.card > .none:only-child {
+  padding: 4px 0;
 }

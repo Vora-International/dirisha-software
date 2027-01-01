@@ -1,6 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import { door, readFile, readPeople, type Person } from '@/lib/people';
+import { num } from '@/lib/format';
 import { Icon } from './icon';
 
 const WHY: Record<string, string> = {
@@ -10,7 +11,7 @@ const WHY: Record<string, string> = {
 };
 /** Fills in the homes on this page from a list the landlord has already. Nothing is saved until they press Save */
 export function Fill({ homes }: { homes: { id: string; label: string }[] }) {
-  const box = useRef<HTMLElement>(null),
+  const box = useRef<HTMLDetailsElement>(null),
     [text, setText] = useState(''),
     [said, setSaid] = useState<{ n: number; lost: Person[]; twice: string[] } | null>(null),
     [bad, setBad] = useState('');
@@ -40,7 +41,7 @@ export function Fill({ homes }: { homes: { id: string; label: string }[] }) {
         put('name', p.who);
         put('phone', p.tel);
         put('email', p.email);
-        put('rent', p.rent);
+        put('rent', p.rent ? num(p.rent) : '');
         n++;
       }
     }
@@ -58,8 +59,14 @@ export function Fill({ homes }: { homes: { id: string; label: string }[] }) {
     }
   };
   return (
-    <section className="card fill" ref={box}>
-      <h2>Have a list already?</h2>
+    <details className="card fill" ref={box}>
+      <summary>
+        <span>
+          <strong>Have a list already?</strong>
+          <small>Paste it, or open your Excel file</small>
+        </span>
+        <Icon name="down" />
+      </summary>
       <textarea
         rows={3}
         value={text}
@@ -110,6 +117,6 @@ export function Fill({ homes }: { homes: { id: string; label: string }[] }) {
           ) : null}
         </div>
       ) : null}
-    </section>
+    </details>
   );
 }

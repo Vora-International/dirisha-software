@@ -77,6 +77,13 @@
 }
 .btns > * {
   flex: 1 1 130px;
+  min-width: max-content;
+  max-width: 100%;
+}
+/* a long message under a button never makes the button wider */
+.btns > :is(.form, .sender) > p {
+  width: 0;
+  min-width: 100%;
 }
 .btns .btn {
   padding: 0 14px;

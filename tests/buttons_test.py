@@ -84,10 +84,12 @@ with app() as B:
     for kind, floors, each, name, labels in (('flats', '2', '2', 'Sunset Flats', ['101', '102', '201', '202']), ('bungalows', None, '3', 'Garden Bungalows', ['1', '2', '3']), ('mansions', None, '2', 'Hill Mansions', ['1', '2']), ('house', None, None, 'Lake House', ['House'])):
         peter.go('/properties/new')
         g.locator(f'[name=kind][value={kind}]').check(force=True)
-        peter.fill(name=name, water_price='0', power_price='0', **(dict(floors=floors) if floors else {}), **(dict(each=each) if each else {}))
+        peter.fill(name=name).press('Next')
+        if each:
+            peter.fill(**(dict(floors=floors) if floors else {}), each=each).press('Next')
         for box in g.locator('[name^="rent:"]').all():
             box.fill('25000')
-        peter.press('Add property')
+        peter.press('Next').press('Add property')
         g.wait_for_url('**/tenants/new**')
         T(f'{kind}: homes are named {labels}', [r['label'] for r in sql(f"select label from public.units where building_id = '{YARD(name)}' order by sort")] == labels)
         peter.go(f'/properties/{YARD(name)}').fits(kind)

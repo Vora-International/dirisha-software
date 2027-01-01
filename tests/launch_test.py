@@ -112,6 +112,7 @@ with app() as B:
     book = io.BytesIO()
     with zipfile.ZipFile(book, 'w', zipfile.ZIP_DEFLATED) as z:
         z.writestr('xl/worksheets/sheet1.xml', f'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>House</t></is></c><c r="B1" t="inlineStr"><is><t>Tenant name</t></is></c><c r="C1" t="inlineStr"><is><t>Phone</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>{label}</t></is></c><c r="B2" t="inlineStr"><is><t>Wambui Nyokabi</t></is></c><c r="C2"><v>712345999</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>Z9</t></is></c><c r="B3" t="inlineStr"><is><t>Lost Person</t></is></c></row></sheetData></worksheet>')
+    g.locator('.fill > summary').click()
     g.locator('.fill input[type=file]').set_input_files({'name': 'tenants.xlsx', 'mimeType': 'application/octet-stream', 'buffer': book.getvalue()})
     peter.say('1 tenant is filled in')
     peter.say('Lost Person (Z9)')

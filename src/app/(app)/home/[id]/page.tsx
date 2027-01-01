@@ -288,7 +288,7 @@ export default async function Home({ params }: PageProps<'/home/[id]'>) {
         <Money
           label="Rent a month"
           name="rent"
-          defaultValue={x?.rent ?? u.rent}
+          defaultValue={num(x?.rent ?? u.rent)}
           required
           hint={x ? 'Counts from the next bill' : undefined}
         />
@@ -459,7 +459,7 @@ export default async function Home({ params }: PageProps<'/home/[id]'>) {
             <section className="card empty-state">
               <h2>Nobody lives here</h2>
               <p>Rent is {kes(u.rent)} a month.</p>
-              <Sheet label="Add a tenant" title={`Who moves into ${u.label}?`} kind="y" icon="plus">
+              <Sheet label="Add a tenant" title="Who moves in?" kind="y" icon="plus">
                 <Form action={addTenant} label="Add tenant">
                   <input type="hidden" name="unit_id" value={u.id} />
                   {fields()}
@@ -622,7 +622,13 @@ export default async function Home({ params }: PageProps<'/home/[id]'>) {
                     </Choice>
                   </div>
                   <div className="pair">
-                    <Money label="Usual rent" name="rent" defaultValue={u.rent} required hint="For the next tenant" />
+                    <Money
+                      label="Usual rent"
+                      name="rent"
+                      defaultValue={num(u.rent)}
+                      required
+                      hint="For the next tenant"
+                    />
                     <Field
                       label="Floor, 0 is the ground"
                       name="floor"

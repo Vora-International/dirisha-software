@@ -17,6 +17,7 @@
 }
 .bar h1 {
   font-size: 22px;
+  text-wrap: wrap;
   overflow-wrap: anywhere;
 }
 .bar p {
@@ -189,11 +190,11 @@
   text-align: center;
   padding: 34px 24px 28px;
 }
-.empty-state p {
+.empty-state > p {
   margin: 8px auto 18px;
   max-width: 30em;
 }
-.empty-state .btn {
+.empty-state > .btn {
   max-width: 320px;
   margin: auto;
 }
