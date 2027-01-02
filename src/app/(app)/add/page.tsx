@@ -5,7 +5,8 @@ import { Row } from '@/ui/kit';
 export const metadata: Metadata = { title: 'Add' };
 export default async function Add() {
   await manager();
-  const free = (await homes()).filter((h) => h.state === 'empty').length;
+  const all = await homes(),
+    free = all.filter((h) => h.state === 'empty').length;
   return (
     <>
       <Bar title="Add" />
@@ -15,7 +16,13 @@ export default async function Add() {
           href="/tenants/new"
           icon="user"
           title="Tenants"
-          sub={free ? `${free} ${free === 1 ? 'home is' : 'homes are'} empty` : 'Every home is taken'}
+          sub={
+            !all.length
+              ? 'Add a property first'
+              : free
+                ? `${free} ${free === 1 ? 'home is' : 'homes are'} empty`
+                : 'Every home is taken'
+          }
         />
         <Row href="/readings" icon="meter" title="Meter readings" sub="Water and electricity" />
         <Row href="/costs/new" icon="file" title="Cost" sub="Repairs, pay, anything you spent" />

@@ -4,8 +4,9 @@ import { Arrival } from '@/ui/arrival';
 import { Bar } from '@/ui/bar';
 import { Issue } from '@/ui/issue';
 import { Move } from '@/ui/move';
+import { News } from '@/ui/news';
 import { Proof } from '@/ui/proof';
-export const metadata: Metadata = { title: 'To do' };
+export const metadata: Metadata = { title: 'Alerts' };
 export default async function Page() {
   await manager();
   const t = await todo(),
@@ -16,7 +17,7 @@ export default async function Page() {
     n = money.length + t.proofs.length + t.moves.length + open.length;
   return (
     <>
-      <Bar title="To do" sub={n ? `${n} waiting` : 'All clear'} />
+      <Bar title="Alerts" sub={n ? `${n} ${n === 1 ? 'thing needs' : 'things need'} you` : 'Nothing waits for you'} />
       {n ? (
         <div className="cols">
           <div>
@@ -29,22 +30,17 @@ export default async function Page() {
             {t.moves.map((m) => (
               <Move key={m.id} m={m} money />
             ))}
-            {money.length + t.proofs.length + t.moves.length ? null : (
-              <div className="card">
-                <p className="none">No payments to confirm and nobody is moving out.</p>
-              </div>
-            )}
-          </div>
-          <div>
             {open.map((i) => (
               <Issue key={i.id} i={i} />
             ))}
           </div>
+          <div>
+            <News quiet />
+          </div>
         </div>
       ) : (
-        <div className="card empty-state">
-          <h2>Nothing waits for you</h2>
-          <p>Payments that tenants send, repairs and people moving out show up here.</p>
+        <div className="slim">
+          <News />
         </div>
       )}
     </>

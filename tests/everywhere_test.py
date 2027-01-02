@@ -15,9 +15,9 @@ token = one('select token from public.bills limit 1')
 REPORTS = ('sum', 'roll', 'owe', 'homes', 'use', 'pay', 'cost', 'tenants', 'repairs', 'deposits', 'tax', 'make')
 PAGES = {
     None: ['/welcome', '/sign-in', '/sign-up', '/forgot', '/offline', f'/p/{token}', '/confirm?t=x&k=signup', '/nothing-here'],
-    'peter': ['/', '/properties', *[f'/properties/{y}' for y in yards], f'/properties/{yards[0]}/edit', '/properties/new', f'/home/{home}', f'/home/{home}/report', f'/home/{empty}', '/tenants/new', '/readings', '/payments/new', '/costs/new', '/add', '/todo', '/issues', '/notices', '/settings', '/history', f'/bills/{bill}', f'/receipts/{pay}', *[f'/reports?r={r}' for r in REPORTS]],
+    'peter': ['/', '/properties', *[f'/properties/{y}' for y in yards], f'/properties/{yards[0]}/edit', '/properties/new', f'/home/{home}', f'/home/{home}/report', f'/home/{empty}', '/tenants/new', '/readings', '/payments/new', '/costs/new', '/properties?f=owe', '/add', '/todo', '/issues', '/notices', '/settings', '/history', f'/bills/{bill}', f'/receipts/{pay}', *[f'/reports?r={r}' for r in REPORTS]],
     'joseph': ['/', '/properties', f'/properties/{yards[0]}', f'/home/{home}', '/readings', '/issues', '/notices', '/settings'],
-    'mercy': ['/', '/bills', '/bills?k=receipts', '/bills?k=reminders', '/pay', '/issues', '/my-home', '/notices', '/settings'],
+    'mercy': ['/', '/bills', '/bills?k=receipts', '/bills?k=reminders', '/pay', '/usage', '/issues', '/my-home', '/notices', '/settings'],
 }
 with app() as B:
     for who, pages in PAGES.items():

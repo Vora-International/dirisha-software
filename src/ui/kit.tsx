@@ -15,6 +15,7 @@ import { unstable_rethrow } from 'next/navigation';
 import type { State } from '@/lib/act';
 import { sendPapers } from '@/actions/money';
 import { Icon } from './icon';
+import { usePull } from './pull';
 
 type Action = (s: State, f: FormData) => Promise<State>;
 const Close = createContext<(() => void) | null>(null);
@@ -41,7 +42,8 @@ export function Form({
     [busy, go] = useTransition(),
     state = late ?? early,
     close = useContext(Close),
-    note = useRef<HTMLParagraphElement>(null);
+    note = useRef<HTMLParagraphElement>(null),
+    sent = useRef(false); // the screen is slower than a fast finger: this is not
   useEffect(() => {
     if (state?.ok && close) {
       const t = setTimeout(close, 700);
@@ -56,7 +58,8 @@ export function Form({
       className={'form ' + className}
       onSubmit={(e) => {
         e.preventDefault();
-        if (busy) return;
+        if (sent.current) return;
+        sent.current = true;
         const f = new FormData(e.currentTarget);
         go(async () => {
           let s: State;
@@ -65,6 +68,8 @@ export function Form({
           } catch (x) {
             unstable_rethrow(x);
             s = { error: 'There is no connection. Nothing is lost, please try again.' };
+          } finally {
+            sent.current = false;
           }
           go(() => setLate(s));
         });
@@ -104,6 +109,7 @@ export function Sheet({
   const box = useRef<HTMLDialogElement>(null),
     [open, setOpen] = useState(first),
     id = useId();
+  usePull(box, () => setOpen(false), open);
   useEffect(() => {
     const d = box.current;
     if (open && d && !d.open) d.showModal();
@@ -134,7 +140,7 @@ export function Sheet({
       >
         {open ? (
           <div className="sheet-in">
-            <header>
+            <header className="grab">
               <h2 id={id}>{title}</h2>
               <button type="button" className="rb x" aria-label="Close" onClick={() => setOpen(false)}>
                 <Icon name="close" />
@@ -234,8 +240,11 @@ export function Send({
   const [busy, setBusy] = useState(false),
     [out, setOut] = useState(0),
     [said, setSaid] = useState<State>(null),
-    begun = useRef(false);
+    begun = useRef(false),
+    running = useRef(false);
   const go = async () => {
+    if (running.current) return;
+    running.current = true;
     setSaid(null);
     setOut(0);
     setBusy(true);
@@ -258,6 +267,7 @@ export function Send({
       setOut(ok);
       if (error.startsWith('Too many')) break;
     }
+    running.current = false;
     setBusy(false);
     setSaid(
       error

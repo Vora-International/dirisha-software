@@ -21,13 +21,13 @@ with app() as B:
     g.get_by_role('button', name=re.compile(r'^3 bedrooms \d')).click()
     g.locator('.fac button.u').first.click()
     peter.open.wait_for()
-    T('a knock opens the door', until(lambda: g.locator('.knock.ready').count() == 1))
+    T('a tap opens the window', until(lambda: g.locator('.near .pane').count() == 1))
     peter.shot('door')
     T('and says who lives there', len(peter.open.locator('h2').inner_text()) > 3)
     g.keyboard.press('Escape')
     T('Escape closes it', until(lambda: peter.open.count() == 0))
     g.locator('.fac button.u').first.click()
-    peter.open.get_by_role('link').last.click()
+    peter.open.get_by_role('link', name='See everything').click()
     g.wait_for_url('**/home/**')
     T('and leads to its page', True)
 
@@ -107,7 +107,7 @@ with app() as B:
         look.fill(words)
         T('search finds ' + words, until(lambda: owner in g.locator('main').inner_text()), g.locator('main').inner_text()[:300])
     look.fill('ridge')
-    T('and a property', until(lambda: 'Ridge Mansions' in g.locator('main').inner_text() and 'Acacia Villas' not in g.locator('main').inner_text()))
+    T('and a property', until(lambda: 'Ridge Mansions' in g.locator('.people').inner_text() and 'Acacia Villas' not in g.locator('.people').inner_text()))
     look.fill('zzz')
     peter.say('Nobody and no home by that name')
 
@@ -145,7 +145,7 @@ with app() as B:
     for theme, colour in (('Dark', 'dark'), ('Light', 'light')):
         peter.press(theme)
         T(f'look: {theme}', until(lambda: colour in g.evaluate('document.documentElement.className + getComputedStyle(document.documentElement).colorScheme')), g.evaluate('document.documentElement.outerHTML.slice(0, 200)'))
-    peter.press('Like my phone')
+    peter.press('Same as phone')
     s = g.get_by_role('switch', name='By email')
     s.click()
     T('emails off', until(lambda: one("select mail::text from public.prefs where user_id = (select id from auth.users where email = 'peter@test.ke')") == 'false'))

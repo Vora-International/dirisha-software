@@ -1,9 +1,10 @@
 'use client';
 import { useState } from 'react';
 import Link from '@/ui/link';
-import { initials, monthName, num } from '@/lib/format';
+import { initials, monthName, shortDay, num } from '@/lib/format';
 import { PLATE, SIZE, STATE, type HomeNow, type Kind, type Size, type State } from '@/lib/types';
-import { Knock } from './door';
+import { said } from './owes';
+import { Window } from './window';
 import { homeRow } from './home-row';
 import { Icon } from './icon';
 import { Tag } from './plate';
@@ -19,6 +20,13 @@ export const WIDE: Record<Size, number> = {
   '5br': 4,
   shop: 2,
 };
+/** One window of the wall. The photo has five; every second time it is mirrored, so the wall never shows where it begins again */
+export const bay = (i: number) => {
+  const k = i % 10;
+  return <i key={i} className={k < 5 ? 'bay c' + k : `bay c${9 - k} flip`} />;
+};
+/** With more empty homes than this, signs would cover the house */
+export const SIGNS = 3;
 /** A property as it looks from the street. Light in the window means the rent is in */
 export function Street({ kind, homes, money }: { kind: Kind; homes: HomeNow[]; money: boolean }) {
   const [only, setOnly] = useState<State | 'all'>('all'),
@@ -43,14 +51,13 @@ export function Street({ kind, homes, money }: { kind: Kind; homes: HomeNow[]; m
       onClick={() => setKnock(h)}
     >
       {inside}
-      {tall && !h.tenant ? <b className="let">To let</b> : null}
+      {tall && !h.tenant && count('empty') <= SIGNS ? <b className="let">To let</b> : null}
       <span className="lab">
         {h.label} <small>{PLATE[h.size]}</small>
       </span>
     </button>
   );
-  const bays = (from: number, n: number) =>
-    Array.from({ length: n }, (_, i) => <i key={i} className={'bay c' + ((from + i) % 5)} />);
+  const bays = (from: number, n: number) => Array.from({ length: n }, (_, i) => bay(from + i));
   return (
     <>
       {homes.length > 3 && homes.some((h) => h.tenant) ? (
@@ -141,59 +148,81 @@ export function Street({ kind, homes, money }: { kind: Kind; homes: HomeNow[]; m
           {homes.some(has) ? null : <p className="none">No home like that.</p>}
         </div>
       </div>
-      {knock ? (
-        <Knock key={knock.id} label={knock.label} under={PLATE[knock.size]} close={() => setKnock(null)}>
-          <div className="bh">
-            {knock.tenant ? <i className="rb face">{initials(knock.tenant)}</i> : null}
-            <span>
-              <h2>{knock.tenant ?? 'Nobody lives here'}</h2>
-              <small>{knock.since ? `Here since ${monthName(knock.since.slice(0, 7))}` : SIZE[knock.size]}</small>
-            </span>
-            <Tag state={knock.state} />
-          </div>
-          <div className="bg">
+      {knock ? <HomeSheet h={knock} money={money} close={() => setKnock(null)} /> : null}
+    </>
+  );
+}
+/** A tap on a window: who lives there and what is open, in short */
+export function HomeSheet({ h, money, close }: { h: HomeNow; money: boolean; close: () => void }) {
+  const owed = h.owed ?? 0,
+    now = said(h);
+  return (
+    <Window key={h.id} label={h.label} state={h.state} close={close}>
+      <div className="brief">
+        <h2>{h.tenant ?? 'Nobody lives here'}</h2>
+        <p>
+          Home {h.label}, {SIZE[h.size].toLowerCase()}
+        </p>
+        {money ? (
+          <p className="big num">
+            <small>KSh</small>
+            {num(Math.abs(owed || (h.tenant ? (h.total ?? h.rent ?? 0) : (h.rent ?? 0))))}
+          </p>
+        ) : null}
+        {money ? (
+          <p className={now.tone}>
+            {owed < 0
+              ? 'paid ahead'
+              : !h.tenant
+                ? 'rent a month'
+                : now.text === 'late'
+                  ? 'It is late'
+                  : now.text.charAt(0).toUpperCase() + now.text.slice(1)}
+          </p>
+        ) : h.tenant ? null : (
+          <p>To let</p>
+        )}
+        {h.tenant ? (
+          <dl className="facts">
             {money ? (
-              <>
-                <div>
-                  <small>Rent</small>
-                  <b className="num">{num(knock.rent ?? 0)}</b>
-                </div>
-                {knock.tenant ? (
-                  <div>
-                    <small>{(knock.owed ?? 0) < 0 ? 'Paid ahead' : 'To pay'}</small>
-                    <b className={'num ' + ((knock.owed ?? 0) > 0 ? (knock.state === 'late' ? 'red' : 'redt') : 'grn')}>
-                      {num(Math.abs(knock.owed ?? 0))}
-                    </b>
-                  </div>
-                ) : null}
-              </>
-            ) : null}
-            <div>
-              <small>Home</small>
-              <b>{SIZE[knock.size]}</b>
-            </div>
-            {knock.moving ? (
               <div>
-                <small>Leaves</small>
-                <b>
-                  {knock.moving.slice(8)}.{knock.moving.slice(5, 7)}.
-                </b>
+                <dt>Rent</dt>
+                <dd className="num">{num(h.rent ?? 0)}</dd>
               </div>
             ) : null}
-          </div>
-          <div className="btns">
-            {knock.phone ? (
-              <a className="btn quiet" href={`tel:${knock.phone.replace(/[^\d+]/g, '')}`}>
-                <Icon name="phone" />
-                Call
-              </a>
+            {h.since ? (
+              <div>
+                <dt>Here since</dt>
+                <dd>{monthName(h.since.slice(0, 7))}</dd>
+              </div>
             ) : null}
-            <Link className="btn" href={`/home/${knock.id}`}>
-              More details
-            </Link>
-          </div>
-        </Knock>
+            {h.moving ? (
+              <div>
+                <dt>Leaves</dt>
+                <dd>{shortDay(h.moving)}</dd>
+              </div>
+            ) : null}
+          </dl>
+        ) : null}
+        <div className="btns">
+          {h.phone ? (
+            <a className="btn quiet" href={`tel:${h.phone.replace(/[^\d+]/g, '')}`}>
+              Call
+            </a>
+          ) : null}
+          <Link className="btn" href={`/home/${h.id}`}>
+            See everything
+          </Link>
+        </div>
+      </div>
+      {money && h.tenancy && owed > 0 ? (
+        <div className="strip">
+          <strong>Did they pay?</strong>
+          <Link className="btn y" href={`/payments/new?t=${h.tenancy}`}>
+            Mark as paid
+          </Link>
+        </div>
       ) : null}
-    </>
+    </Window>
   );
 }

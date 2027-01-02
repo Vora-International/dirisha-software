@@ -302,7 +302,7 @@ export function Reports({
                 }}
               >
                 <Icon name="pin" />
-                Keep on my first page
+                Keep this chart
               </button>
               <p className={said?.error ? 'bad' : 'good'} role="status">
                 {said?.error ?? said?.ok ?? ''}

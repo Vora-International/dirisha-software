@@ -1,15 +1,21 @@
 import type { Metadata } from 'next';
-import { cancelCost, saveChart } from '@/actions/money';
+import { cancelCost, removeChart, saveChart } from '@/actions/money';
+import { check } from '@/lib/act';
 import { books, latest } from '@/lib/books';
+import { db } from '@/lib/db';
 import { step, today } from '@/lib/format';
+import { explore, view, type Spec } from '@/lib/report';
+import { manager } from '@/lib/session';
 import { Bar } from '@/ui/bar';
 import { Go } from '@/ui/kit';
+import { SavedChart } from '@/ui/saved-chart';
 import { Reports } from './reports';
 export const metadata: Metadata = { title: 'Reports' };
 const ok = (m: unknown): m is string => typeof m === 'string' && /^20\d\d-(0[1-9]|1[0-2])$/.test(m);
 /** Any question about the money, for any property, kind of home and time. The page filters without asking the server again */
 export default async function Page({ searchParams }: PageProps<'/reports'>) {
-  const q = await searchParams,
+  const m = await manager(),
+    q = await searchParams,
     now = today().slice(0, 7);
   let from = ok(q.from) ? q.from : step(now, -11),
     to = ok(q.to) ? q.to : step(now, 1);
@@ -42,7 +48,11 @@ export default async function Page({ searchParams }: PageProps<'/reports'>) {
         </div>
       </>
     );
-  const last = latest(k),
+  const saved = check(
+      await (await db()).from('charts').select('id, name, spec').eq('account_id', m.account.id).order('created_at'),
+    ) as { id: string; name: string; spec: Spec }[],
+    last = latest(k),
+    six = view(k, { b: '', kind: '', size: '', from: step(last, -5), to: last }),
     str = (x: unknown) => (typeof x === 'string' ? x.slice(0, 40) : '');
   return (
     <>
@@ -61,6 +71,18 @@ export default async function Page({ searchParams }: PageProps<'/reports'>) {
         saveChart={saveChart}
         cancelCost={cancelCost}
       />
+      {saved.length ? (
+        <section className="noprint">
+          <div className="head">
+            <h2>Your charts</h2>
+          </div>
+          <div className="tiles">
+            {saved.map((c) => (
+              <SavedChart key={c.id} card={{ ...explore(six, c.spec), title: c.name }} id={c.id} remove={removeChart} />
+            ))}
+          </div>
+        </section>
+      ) : null}
     </>
   );
 }

@@ -71,7 +71,7 @@ for n, (name, start) in enumerate(dict(firefox=firefox, webkit=webkit).items()):
             soon(lambda: css('.fac button.u'))
             time.sleep(0.5)
             J("document.querySelector('.fac button.u').click()")
-            T(f'{name}: the door opens', soon(lambda: css('.knock.ready')))
+            T(f'{name}: the window opens', soon(lambda: css('.near .pane')))
             d.get(APP + f'/home/{home}')
             time.sleep(0.8)
             press('Edit home')

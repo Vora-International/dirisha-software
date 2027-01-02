@@ -4,21 +4,21 @@
   align-items: center;
   justify-content: center;
   gap: 9px;
-  min-height: 54px;
-  padding: 0 22px;
-  border-radius: 18px;
+  min-height: 56px;
+  padding: 0 24px;
+  border-radius: 28px;
   background: var(--ink);
   color: var(--bg);
-  font-weight: 500;
+  font-weight: 600;
   width: 100%;
   text-decoration: none;
   text-align: center;
   position: relative;
   overflow: hidden;
-  transition: transform 0.14s;
+  transition: transform 0.16s var(--ease);
 }
 .btn:active {
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 .btn > * {
   position: relative;
@@ -37,16 +37,20 @@
 }
 .btn.s,
 .btn.mini {
-  min-height: 42px;
+  min-height: 44px;
   width: auto;
-  border-radius: 14px;
-  padding: 0 16px;
+  border-radius: 22px;
+  padding: 0 18px;
   font-size: 15px;
   background: var(--soft);
   color: var(--ink);
 }
 .btn.s .ico {
   width: 18px;
+}
+.btn.s.y {
+  background: var(--lamp);
+  color: var(--onlamp);
 }
 .btn[disabled] {
   opacity: 0.5;
@@ -79,6 +83,10 @@
   flex: 1 1 130px;
   min-width: max-content;
   max-width: 100%;
+}
+/* a sheet lives beside its button, but it is never as wide as its words */
+.btns > .sheet {
+  min-width: 0;
 }
 /* a long message under a button never makes the button wider */
 .btns > :is(.form, .sender) > p {

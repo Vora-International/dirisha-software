@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { db } from '@/lib/db';
-// Signing out also clears what this phone kept for working without internet
+// What this phone kept for working without internet is cleared by the button itself (ui/sign-out), because older phones do not
+// know the Clear-Site-Data header
 export async function POST(q: NextRequest) {
   if (
     q.headers.get('origin') &&
@@ -10,7 +11,7 @@ export async function POST(q: NextRequest) {
   await (await db()).auth.signOut({ scope: 'local' });
   const r = new NextResponse(null, {
     status: 303,
-    headers: { Location: '/sign-in', 'Clear-Site-Data': '"cache", "storage"' },
+    headers: { Location: '/sign-in', 'Cache-Control': 'no-store' },
   });
   r.cookies.delete('account');
   r.cookies.delete('building');

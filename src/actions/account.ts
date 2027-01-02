@@ -5,16 +5,19 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import * as v from '@/lib/act';
 import { check, read, Said, say, type State } from '@/lib/act';
-import { db } from '@/lib/db';
+import { db, mayJoin } from '@/lib/db';
 import { env } from '@/lib/env';
 import { slow } from '@/lib/guard';
 import { letter, mail } from '@/lib/mail';
 import { deliverSoon } from '@/lib/notify';
-import { anyone, me } from '@/lib/session';
+import { anyone, me, person } from '@/lib/session';
 
 export async function openAccount(_: State, f: FormData) {
   return say(async () => {
-    const d = read(f, { name: v.text('a name for your bills'), contact: v.text('your name'), phone: v.phone });
+    const d = read(f, { name: v.text('a name for your bills'), contact: v.text('your name'), phone: v.phone }),
+      p = await person();
+    if (!p || !(await mayJoin(p.email, true)))
+      throw new Said('New landlords join by early access. Ask for it on our website and we write to you.');
     const id = check(
       await (await db()).rpc('create_account', { p_name: d.name, p_contact: d.contact, p_phone: d.phone }),
     ) as string;

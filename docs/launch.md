@@ -10,9 +10,9 @@ Open Supabase, **SQL Editor**, paste [`supabase/migrations/20270101000001_launch
 
 ## 2. Who may join
 
-In Dirisha: **Settings → Early access**. Only the team of Dirisha sees it. The first owner who ever opened an account is the team.
+The door is closed. Nobody new can open an account until you let them in, under **Settings → Early access** in Dirisha. Only the team of Dirisha sees that page. The first owner who ever opened an account is the team.
 
-Add the first person and the door closes: from then on only people on the list can open an account. Each one gets an email. Tenants and caretakers still come in by invitation from their landlord.
+Everybody you add gets an email with a link. Tenants and caretakers come in by invitation from their landlord and need no place on the list.
 
 ## 3. M-Pesa that confirms itself
 
@@ -22,7 +22,7 @@ You need a till or paybill, and a **live** app at [developer.safaricom.co.ke](ht
 2. **Settings → M-Pesa that confirms itself**, choose the number, paste the consumer key and secret
 3. Send KSh 10 to the number. It shows up within a few seconds
 
-The two keys are used once to connect and are not kept. A payment finds its home by the account number the tenant typed, then by the M-Pesa code they sent as proof. What cannot be matched waits in **To do** and is placed with one tap. The same M-Pesa code never counts twice.
+The two keys are used once to connect and are not kept. A payment finds its home by the account number the tenant typed, then by the M-Pesa code they sent as proof. What cannot be matched waits in **Alerts** and is placed with one tap. The same M-Pesa code never counts twice.
 
 Tell tenants to type their house number as the account number.
 
