@@ -3,10 +3,10 @@ import { day, daysSince, hello, kes, monthName, num, today, units } from '@/lib/
 import { tenant } from '@/lib/session';
 import { ISSUE, SIZE } from '@/lib/types';
 import { Acts } from '@/ui/acts';
-import { Bar } from '@/ui/bar';
 import { Due, type Tone } from '@/ui/due';
 import { Row } from '@/ui/kit';
 import { Meter } from '@/ui/meter';
+import { Who } from '@/ui/who';
 
 /** After this many days a reminder is not enough. The tenant finds a red letter on the first page */
 const LETTER = 21;
@@ -57,7 +57,13 @@ export async function TenantHome() {
         ];
   return (
     <>
-      <Bar title={hi} sub={now} />
+      <Who first name={my.name} hi={hi} sub={now} to="/my-home" />
+      <div className="bar desk">
+        <div>
+          <h1>{hi}</h1>
+          <p>{now}</p>
+        </div>
+      </div>
       <div className="cols">
         <div>
           {gone ? (
@@ -129,8 +135,8 @@ export async function TenantHome() {
                 : my.payments[0]
                   ? { name: 'Receipt', icon: 'file', href: `/p/${my.payments[0].token}` }
                   : null,
+              kinds.length ? { name: 'Usage', icon: 'trend', href: '/usage' } : null,
               gone ? null : { name: 'Repairs', icon: 'tool', href: '/issues' },
-              { name: 'My home', icon: 'key', href: '/my-home' },
               { name: 'Call', icon: 'phone', href: call },
             ]}
           />
@@ -228,7 +234,7 @@ export async function TenantHome() {
               <Row
                 key={i.id}
                 href="/issues"
-                icon="warn"
+                icon="tool"
                 title={i.body}
                 sub={i.state === 'sent' ? `${ISSUE[i.kind]}, sent` : `${ISSUE[i.kind]}, seen, being fixed`}
               />

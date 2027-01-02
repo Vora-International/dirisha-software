@@ -14,7 +14,7 @@ import {
 } from '@/actions/tenants';
 import { check, id as uuid } from '@/lib/act';
 import { db } from '@/lib/db';
-import { day, kes, month, monthName, num, paperNo, shortDay, today, units, wa, initials } from '@/lib/format';
+import { day, kes, month, monthName, num, paperNo, shortDay, today, units, wa } from '@/lib/format';
 import { HOW } from '@/lib/papers';
 import { homes, me, todo, type Building } from '@/lib/session';
 import { SIZE, type Size } from '@/lib/types';
@@ -303,8 +303,8 @@ export default async function Home({ params }: PageProps<'/home/[id]'>) {
   return (
     <>
       <Bar
-        title={`Home ${u.label}`}
-        sub={`${SIZE[u.size]}, ${u.buildings.name}`}
+        title={t ? t.name : `Home ${u.label}`}
+        sub={t ? `Home ${u.label}, ${u.buildings.name}` : `${SIZE[u.size]}, ${u.buildings.name}`}
         back={`/properties/${u.buildings.id}`}
       />
       <div className="cols tri">
@@ -347,15 +347,15 @@ export default async function Home({ params }: PageProps<'/home/[id]'>) {
                 ]}
               />
               <section className="card">
-                <div className="bh">
-                  <i className="rb face">{initials(t.name)}</i>
-                  <span>
-                    <h2>{t.name}</h2>
-                    <small>Since {day(t.start_date)}</small>
-                  </span>
-                  <Tag state={now.state} />
-                </div>
-                <dl className="facts gap">
+                <dl className="facts">
+                  <div>
+                    <dt>Moved in</dt>
+                    <dd>{day(t.start_date)}</dd>
+                  </div>
+                  <div>
+                    <dt>Rent</dt>
+                    <dd className="num">{kes(t.rent)}</dd>
+                  </div>
                   <div>
                     <dt>Phone</dt>
                     <dd>{t.phone ? <a href={`tel:${t.phone.replace(/[^\d+]/g, '')}`}>{t.phone}</a> : 'Not added'}</dd>

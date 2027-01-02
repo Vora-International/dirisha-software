@@ -9,10 +9,10 @@
 :root {
   --bg: #f1f2ee;
   --card: #fff;
-  --ink: #16191d;
-  --mut: #5d646a;
-  --line: #e3e5df;
-  --soft: #e8eae4;
+  --ink: #14181c;
+  --mut: #50565a;
+  --line: #e1e4da;
+  --soft: #e3e6dd;
   --lamp: #ffc533;
   --onlamp: #16191d;
   --grn: #1c7f4e;
@@ -22,14 +22,40 @@
   --teal: #52a89a;
   --grey: #b9beba;
   --redtx: #b04a36;
-  --late: #b93622;
-  --lateb: #fbe4de;
-  --ok: #1b6c40;
-  --okb: #dff0e5;
+  --late: #b52d18;
+  --lateb: #fbe3dc;
+  --ok: #17694a;
+  --okb: #d9eee2;
   --part: #7a5200;
   --partb: #ffebb8;
-  --dock: #16191d;
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --glass: #f7f8f4d9;
+  --panel: #f7f8f4;
+  --deep: #14181c;
+  --pill: #ffffff8f;
+  --lawn: #7f8043;
+  --veil: #9cc0e4d9;
+  --edge: #0b122014;
+  --pick: #e3e6dd;
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  /* a spring, settling the way a real thing does */
+  --spring: linear(
+    0,
+    0.0095,
+    0.036 2.2%,
+    0.146 4.8%,
+    0.545 11.4%,
+    0.746 15.3%,
+    0.898 19.5%,
+    0.955 21.9%,
+    1.004 24.8%,
+    1.032 27.9%,
+    1.044 31.4%,
+    1.041 36.6%,
+    1.012 48.3%,
+    1.002 56.2%,
+    0.998 67%,
+    1
+  );
   --air: #a9c6de;
   --shade: #1c2c4042;
   --sky: url(/img/sky.webp);
@@ -40,6 +66,8 @@
   --bung-lit: url(/img/bung-lit.webp);
   --mans: url(/img/mans.webp);
   --mans-lit: url(/img/mans-lit.webp);
+  --win: url(/img/win.webp);
+  --win-lit: url(/img/win-lit.webp);
   color-scheme: light;
 }
 .dark {
@@ -62,7 +90,14 @@
   --okb: #1c3b2e;
   --part: #ffd36b;
   --partb: #43361a;
-  --dock: #161b25;
+  --glass: #161b25e0;
+  --panel: #161b25;
+  --deep: #232c3b;
+  --pill: #ffffff26;
+  --lawn: #0d1413;
+  --veil: #10193ae6;
+  --edge: #ffffff1f;
+  --pick: #2a3240;
   --air: #17213c;
   --shade: #0006;
   --sky: url(/img/sky-night.webp);
@@ -73,6 +108,8 @@
   --bung-lit: url(/img/bung-lit-night.webp);
   --mans: url(/img/mans-night.webp);
   --mans-lit: url(/img/mans-lit-night.webp);
+  --win: url(/img/win-night.webp);
+  --win-lit: url(/img/win-lit-night.webp);
   color-scheme: dark;
 }
 .dark .wall {
@@ -99,7 +136,14 @@
     --okb: #1c3b2e;
     --part: #ffd36b;
     --partb: #43361a;
-    --dock: #161b25;
+    --glass: #161b25e0;
+    --panel: #161b25;
+    --deep: #232c3b;
+    --pill: #ffffff26;
+    --lawn: #0d1413;
+    --veil: #10193ae6;
+    --edge: #ffffff1f;
+    --pick: #2a3240;
     --air: #17213c;
     --shade: #0006;
     --sky: url(/img/sky-night.webp);
@@ -110,6 +154,8 @@
     --bung-lit: url(/img/bung-lit-night.webp);
     --mans: url(/img/mans-night.webp);
     --mans-lit: url(/img/mans-lit-night.webp);
+    --win: url(/img/win-night.webp);
+    --win-lit: url(/img/win-lit-night.webp);
     color-scheme: dark;
   }
   .auto .wall {
@@ -187,7 +233,9 @@ h3,
   text-wrap: balance;
 }
 h1 {
-  font-size: 34px;
+  font-size: 40px;
+  font-weight: 400;
+  letter-spacing: -0.045em;
 }
 h2 {
   font-size: 21px;

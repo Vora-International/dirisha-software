@@ -18,6 +18,7 @@ import { anyone, buildings, me, type Role } from '@/lib/session';
 import { Bar } from '@/ui/bar';
 import { Choice, Field, Form, Row, Sheet } from '@/ui/kit';
 import { Icon } from '@/ui/icon';
+import { Legal } from '@/ui/legal';
 import { NotifyMe } from '@/ui/notify-me';
 import { SignOut } from '@/ui/sign-out';
 import { Tills } from '@/ui/tills';
@@ -219,7 +220,7 @@ export default async function Settings() {
     role = p.team ? (p.team.role === 'caretaker' ? 'care' : 'run') : 'tenant';
   return (
     <>
-      <Bar title="Settings" back={role === 'care' ? undefined : '/'} />
+      <Bar title="Settings" back={role === 'tenant' ? '/my-home' : undefined} />
       <div className="cols">
         <div>
           <section className="card">
@@ -278,23 +279,27 @@ export default async function Settings() {
             </div>
           </section>
           <section className="card">
-            <h2>Look</h2>
-            <form action={setTheme} className="seg">
+            <h2>Colours</h2>
+            <form action={setTheme} className="looks">
               {(
                 [
                   ['light', 'Light'],
                   ['dark', 'Dark'],
-                  ['auto', 'Like my phone'],
+                  ['auto', 'Same as phone'],
                 ] as const
               ).map(([id, n]) => (
                 <button key={id} name="theme" value={id} aria-pressed={theme === id}>
+                  <i className={'mini ' + id} aria-hidden="true">
+                    <i />
+                    <i />
+                  </i>
                   {n}
                 </button>
               ))}
             </form>
           </section>
           <section className="card">
-            <h2>Notices</h2>
+            <h2>Alerts</h2>
             <NotifyMe
               kinds={KINDS[role]}
               off={pref?.off ?? []}
@@ -305,6 +310,7 @@ export default async function Settings() {
         </div>
         <div>{p.team ? <Team /> : null}</div>
       </div>
+      <Legal tenant={role === 'tenant'} />
     </>
   );
 }

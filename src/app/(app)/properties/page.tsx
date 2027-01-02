@@ -2,49 +2,48 @@ import type { Metadata } from 'next';
 import { buildings, homes, me } from '@/lib/session';
 import { KIND } from '@/lib/types';
 import { Bar } from '@/ui/bar';
-import { Go, Row } from '@/ui/kit';
 import { Find } from '@/ui/find';
-import { PropertyCard } from '../landlord-home';
-export const metadata: Metadata = { title: 'Properties' };
-export default async function Properties() {
+import { HomesList } from '@/ui/homes-list';
+import { Row } from '@/ui/kit';
+export const metadata: Metadata = { title: 'Homes' };
+export default async function Homes({ searchParams }: PageProps<'/properties'>) {
   const m = await me(),
+    f = (await searchParams).f === 'owe' ? 'owe' : 'all',
     [all, l] = await Promise.all([buildings(), homes()]);
+  const places = (
+    <section className="card">
+      <h2>{all.length === 1 ? 'Property' : 'Properties'}</h2>
+      {all.map((b) => (
+        <Row
+          key={b.id}
+          href={`/properties/${b.id}`}
+          icon="build"
+          title={b.name}
+          sub={[KIND[b.kind], b.place].filter(Boolean).join(', ')}
+          end={((n) => `${n} ${n === 1 ? 'home' : 'homes'}`)(l.filter((h) => h.building === b.id).length)}
+        />
+      ))}
+      {all.length ? null : (
+        <p className="none">{m.runs ? 'There is no property yet.' : 'There is no property yet. The owner adds it.'}</p>
+      )}
+      {m.runs ? <Row href="/properties/new" icon="plus" title="Add a property" /> : null}
+    </section>
+  );
   return (
     <>
-      <Bar
-        title={m.runs ? 'Properties' : 'Homes'}
-        sub={`${all.length} ${all.length === 1 ? 'place' : 'places'}, ${l.length} ${l.length === 1 ? 'home' : 'homes'}`}
-      />
-      <Find homes={l} money={m.runs} names={Object.fromEntries(all.map((b) => [b.id, b.name]))}>
-        {m.runs ? (
-          <>
-            <div className="tiles">
-              {all.map((b) => (
-                <PropertyCard key={b.id} b={b} l={l.filter((h) => h.building === b.id)} />
-              ))}
-            </div>
-            <div className="slim">
-              <Go href="/properties/new" kind="quiet" icon="plus">
-                Add a property
-              </Go>
-            </div>
-          </>
-        ) : (
-          <div className="card">
-            {all.map((b) => (
-              <Row
-                key={b.id}
-                href={`/properties/${b.id}`}
-                icon="build"
-                title={b.name}
-                sub={[KIND[b.kind], b.place].filter(Boolean).join(', ')}
-                end={((n) => `${n} ${n === 1 ? 'home' : 'homes'}`)(l.filter((h) => h.building === b.id).length)}
-              />
-            ))}
-            {all.length ? null : <p className="none">There is no property yet. The owner adds it.</p>}
-          </div>
-        )}
-      </Find>
+      <Bar title="Homes" back="/" />
+      {m.runs ? (
+        <>
+          {l.length ? (
+            <HomesList key={f} homes={l} places={all.map((b) => ({ id: b.id, name: b.name }))} first={f} />
+          ) : null}
+          {places}
+        </>
+      ) : (
+        <Find homes={l} money={false} names={Object.fromEntries(all.map((b) => [b.id, b.name]))}>
+          {places}
+        </Find>
+      )}
     </>
   );
 }

@@ -19,7 +19,6 @@
 }
 .fac > div {
   margin: auto;
-  box-shadow: 0 0 0 1px #0002;
   width: 100%;
 }
 .floor {
@@ -83,6 +82,9 @@
   background-image: var(--glow);
   opacity: 0;
   transition: opacity 0.6s;
+}
+.bay.flip {
+  transform: scaleX(-1);
 }
 .bay.c1,
 .bay.c1::after {
@@ -254,7 +256,7 @@
   clip-path: inset(0 50% 0 0);
 }
 .house.empty .hs {
-  filter: brightness(0.62) saturate(0.3);
+  filter: saturate(0.35) brightness(0.9);
 }
 .house .lab {
   position: static;

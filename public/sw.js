@@ -1,9 +1,16 @@
 // Works without internet: the readings page opens with what it last showed, everything else says there is no connection.
 // Pages are kept only for /readings, and signing out clears them.
-const V = 'dirisha-2';
+const V = 'dirisha-4';
 addEventListener('install', (e) => {
   skipWaiting();
-  e.waitUntil(caches.open(V).then((c) => c.add(new Request('/offline', { cache: 'reload' }))));
+  e.waitUntil(
+    caches.open(V).then((c) =>
+      c
+        .add(new Request('/offline', { cache: 'reload' }))
+        // the two meters on the readings page, which is used where there is no internet
+        .then(() => c.addAll(['/img/water.webp', '/img/power.webp']).catch(() => {})),
+    ),
+  );
 });
 addEventListener('activate', (e) =>
   e.waitUntil(

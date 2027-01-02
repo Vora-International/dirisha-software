@@ -6,6 +6,8 @@ import Link from '@/ui/link';
 /** Email and password. Whoever has no account yet is led to early access */
 export const SignInForm = ({ next = '' }: { next?: string }) => (
   <>
+    <h1>Know who has paid the rent</h1>
+    <p>Sign in with your email.</p>
     <Form action={signIn} label="Sign in" kind="y">
       <input type="hidden" name="next" value={next} />
       <Field
@@ -20,25 +22,13 @@ export const SignInForm = ({ next = '' }: { next?: string }) => (
       <Field label="Password" name="password" type="password" autoComplete="current-password" required />
     </Form>
     <p className="also">
+      <span>
+        No account yet?{' '}
+        <a className="early" href={EARLY}>
+          Ask for early access
+        </a>
+      </span>
       <Link href="/forgot">Forgot your password?</Link>
     </p>
-    <a className="early" href={EARLY}>
-      <span>
-        <b>No account yet?</b>
-        Ask for early access
-      </span>
-      <svg
-        className="ico"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M5 12h14M13 6l6 6-6 6" />
-      </svg>
-    </a>
   </>
 );

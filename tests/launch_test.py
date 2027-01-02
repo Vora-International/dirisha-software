@@ -129,8 +129,10 @@ with app() as B:
 
     # ───────────── who may join ─────────────
     stranger = Person(B).go('/sign-up').fill(email='new@test.ke', password='jacaranda-2028', agree=True)
+    stranger.press('Create account').say('has no invitation yet')
+    T('closed even before anybody is on the list', one("select count(*)::int from auth.users where email = 'new@test.ke'") == 0)
     T('only we see the list', mercy.get('/early').status == 404 and joseph.get('/early').status == 404)
-    peter.go('/early').say('The door is open')
+    peter.go('/early').say('The door is closed')
     peter.fits('early access')
     peter.fill(email='landlady@test.ke', name='Amina Yusuf').press('Let them in')
     T('she gets an email', until(lambda: any('place on Dirisha is ready' in m['subject'] for m in mails('landlady@test.ke'))))

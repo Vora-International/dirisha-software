@@ -91,8 +91,7 @@ Four decisions explain most of the code:
 ```
 src/
   app/
-    welcome          the first page for strangers
-    (door)/          sign in, sign up, forgotten password
+    (door)/          the first page for strangers, sign in, invited sign-up, forgotten password
     (app)/           the app, one folder for each page
       home/[id]/     one home: its tenant, meters, bills, and report/ as a page, PDF and Excel file
       pay/           send a payment, and the thank-you
@@ -144,10 +143,11 @@ Secrets live in Vercel only. Never in this repository, in a chat or in a screens
 | `npm run test:app`                 | From sign up to moving out with three people and an attacker, without internet, with reminders, push and Excel files |
 | `python3 tests/launch_test.py`     | M-Pesa that confirms itself, texts, lists from Excel, the guest list, two steps, and what search engines may see     |
 | `python3 tests/buttons_test.py`    | Every other button and form, one person in two roles, a dead and a slow line, closing the account                    |
+| `python3 tests/click_test.py`      | A customer presses every button and link on every page. Empty account, no and bad connection, and trying to break it |
 | `python3 tests/everywhere_test.py` | Every page for every role on ten screens, 320 to 1920 pixels. Accessibility in light and dark                        |
 | `python3 tests/browsers.py`        | The same app in Firefox and in WebKit, the engine of Safari                                                          |
 
-The last six use a real Postgres 16 and PostgREST on your own computer. Build first, then:
+The last seven use a real Postgres 16 and PostgREST on your own computer. Build first, then:
 
 ```bash
 POSTGREST=/path/to/postgrest bash tests/up.sh

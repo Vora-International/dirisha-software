@@ -17,14 +17,14 @@ export default async function Early() {
   const l = check(await s.rpc('guests')) as Guest[];
   return (
     <>
-      <Bar title="Early access" sub={l.length ? `${l.length} on the list` : 'The door is open'} back="/settings" />
+      <Bar title="Early access" sub={l.length ? `${l.length} on the list` : 'The door is closed'} back="/settings" />
       <div className="cols">
         <section className="card">
           <h2>Let a landlord in</h2>
           <p>
             {l.length
               ? 'They get an email with a link. Tenants and caretakers need no place here, their landlord adds them.'
-              : 'Anyone can open an account now. From the first name on, only landlords on this list can.'}
+              : 'Nobody new can open an account. Add a landlord here and they get an email with a link.'}
           </p>
           <Form action={addGuest} label="Let them in" kind="y" className="gap">
             <Field label="Email" name="email" type="email" required />

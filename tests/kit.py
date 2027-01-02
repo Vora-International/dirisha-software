@@ -8,7 +8,7 @@ CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 SHOTS = os.environ.get('SHOTS')
 NOW = time.gmtime(time.time() + 3 * 3600)  # Nairobi
 DAY, MONTH = time.strftime('%Y-%m-%d', NOW), time.strftime('%Y-%m', NOW)
-PHOTO = {'name': 'photo.webp', 'mimeType': 'image/webp', 'buffer': open('public/img/room.webp', 'rb').read()}
+PHOTO = {'name': 'photo.webp', 'mimeType': 'image/webp', 'buffer': open('public/img/win-lit.webp', 'rb').read()}
 PDF = {'name': 'Tenancy agreement.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF-1.4\n%%EOF\n'}
 
 passed, failed = 0, []

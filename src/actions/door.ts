@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import * as v from '@/lib/act';
 import { read, Said, say, type State } from '@/lib/act';
-import { asServer, db, loginLink } from '@/lib/db';
+import { asServer, db, loginLink, mayJoin } from '@/lib/db';
 import { env } from '@/lib/env';
 import { ip, slow } from '@/lib/guard';
 import { letter, mail } from '@/lib/mail';
@@ -114,9 +114,7 @@ export async function signUp(_: State, f: FormData) {
     const d = read(f, { email: v.email, password, agree: z.literal('on', 'Please tick the box to agree.') });
     await slow('up-ip', await ip(), 10, 3600);
     await slow('up', d.email, 4, 3600);
-    // Invited people and tenants, and landlords from the early access list. Until the list has a name, the door is open
-    const may = await asServer().rpc('may_join', { p_email: d.email });
-    if (!may.error && may.data === false)
+    if (!(await mayJoin(d.email)))
       throw new Said(
         'This email has no invitation yet. Use the address your landlord has, or ask us for early access.',
       );

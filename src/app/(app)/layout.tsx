@@ -3,39 +3,60 @@ import { Dock } from '@/ui/dock';
 
 export default async function App({ children }: { children: React.ReactNode }) {
   const p = await anyone();
-  let tabs;
-  if (p.home)
+  let tabs, under: Record<string, string>;
+  if (p.home) {
     tabs = [
       { href: '/', name: 'Home', icon: 'home' },
       { href: '/bills', name: 'Bills', icon: 'file' },
-      { href: '/pay', name: 'Pay', icon: 'money' },
-      { href: '/issues', name: 'Repairs', icon: 'warn' },
-      { href: '/my-home', name: 'My home', icon: 'key' },
+      { href: '/usage', name: 'Usage', icon: 'trend' },
+      { href: '/notices', name: 'Alerts', icon: 'bell', badge: p.unseen },
+      { href: '/my-home', name: 'Profile', icon: 'person' },
     ];
-  else {
-    const m = await me(),
-      t = await todo(),
-      money = (await arrived()).length,
-      open = t.issues.filter((i) => i.state !== 'done').length;
-    tabs = m.runs
-      ? [
-          { href: '/', name: 'Home', icon: 'home' },
-          { href: '/properties', name: 'Properties', icon: 'build' },
-          { href: '/add', name: 'Add', icon: 'plus' },
-          { href: '/reports', name: 'Reports', icon: 'chart' },
-          { href: '/todo', name: 'To do', icon: 'inbox', badge: money + t.proofs.length + t.moves.length + open },
-        ]
-      : [
-          { href: '/', name: 'Today', icon: 'home' },
-          { href: '/properties', name: 'Homes', icon: 'build' },
-          { href: '/readings', name: 'Read', icon: 'camera' },
-          { href: '/issues', name: 'Repairs', icon: 'warn', badge: open },
-          { href: '/settings', name: 'Settings', icon: 'sliders' },
-        ];
+    under = { pay: '/', issues: '/', settings: '/my-home' };
+  } else {
+    const m = await me();
+    if (m.runs) {
+      const t = await todo(),
+        n =
+          (await arrived()).length +
+          t.proofs.length +
+          t.moves.length +
+          t.issues.filter((i) => i.state !== 'done').length;
+      tabs = [
+        { href: '/', name: 'Home', icon: 'home' },
+        { href: '/reports', name: 'Reports', icon: 'trend' },
+        { href: '/add', name: 'Add', icon: 'plus' },
+        { href: '/todo', name: 'Alerts', icon: 'bell', badge: n },
+        { href: '/settings', name: 'Settings', icon: 'sliders' },
+      ];
+      under = {
+        properties: '/',
+        home: '/',
+        tenants: '/',
+        bills: '/',
+        readings: '/',
+        issues: '/todo',
+        notices: '/todo',
+        receipts: '/reports',
+        payments: '/reports',
+        costs: '/reports',
+        history: '/settings',
+        early: '/settings',
+      };
+    } else {
+      tabs = [
+        { href: '/', name: 'Today', icon: 'home' },
+        { href: '/readings', name: 'Meters', icon: 'gauge' },
+        { href: '/issues', name: 'Repairs', icon: 'tool' },
+        { href: '/notices', name: 'Alerts', icon: 'bell', badge: p.unseen },
+        { href: '/settings', name: 'Settings', icon: 'sliders' },
+      ];
+      under = { properties: '/', home: '/' };
+    }
   }
   return (
     <>
-      <Dock tabs={tabs} name={p.team?.name ?? p.home!.name} bills={p.home ? '/bills' : '/reports'} />
+      <Dock tabs={tabs} under={under} name={p.team?.name ?? p.home!.name} me={p.home ? '/my-home' : '/settings'} />
       <main className="app">{children}</main>
     </>
   );

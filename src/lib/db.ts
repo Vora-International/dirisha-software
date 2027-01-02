@@ -55,3 +55,30 @@ export async function loginLink(type: 'signup' | 'recovery', email: string, pass
   if (error) return { token: null, code: error.code ?? 'error' };
   return { token: data.properties.hashed_token, code: '' };
 }
+
+/** Dirisha is not open to everybody yet. In comes who is on the early access list, or whom a landlord has added.
+    As long as the list is empty only invited people come in, and the very first landlord of a new installation */
+export async function mayJoin(email: string, asLandlord = false) {
+  const s = asServer(),
+    probe = await s.rpc('may_join', { p_email: `${crypto.randomUUID()}@nobody.invalid` });
+  if (!probe.error && probe.data === false) return (await s.rpc('may_join', { p_email: email })).data !== false; // somebody is on the list: it decides
+  const some = async (q: PromiseLike<{ data: unknown[] | null; error: unknown }>) => {
+      const r = await q;
+      if (r.error) throw new Error('Nobody could say who may join: ' + JSON.stringify(r.error)); // when in doubt the door stays shut
+      return r.data!.length > 0;
+    },
+    none = !(await some(s.from('accounts').select('id').limit(1)));
+  if (none) return true;
+  if (asLandlord) return some(s.from('members').select('user_id').eq('role', 'owner').eq('email', email));
+  return (
+    (await some(s.from('invites').select('id').eq('email', email).gt('expires_at', new Date().toISOString()))) ||
+    (await some(
+      s
+        .from('tenancies')
+        .select('id')
+        .ilike('email', email.replace(/[\\%_]/g, '\\$&'))
+        .is('user_id', null)
+        .is('end_date', null),
+    ))
+  );
+}

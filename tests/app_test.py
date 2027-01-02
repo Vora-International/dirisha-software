@@ -70,7 +70,7 @@ with app() as B:
         peter.go(path).fits('a new landlord, ' + path[:12])
     peter.go('/').say('No tenants yet')
     T('nobody has paid when nobody lives here', 'Everyone has paid' not in peter.text())
-    peter.go('/properties').g.get_by_text('Jacaranda Court').first.click()
+    peter.go('/properties').g.locator('a[href^="/properties/"]', has_text='Jacaranda Court').first.click()
     peter.g.get_by_role('link', name='Add tenants').first.click()
     g.wait_for_url('**/tenants/new**')
 
@@ -94,7 +94,7 @@ with app() as B:
     peter.go("/").say("homes to bill")
     T('nobody has paid before there is a bill', 'veryone has paid' not in peter.text() and 'have paid' not in peter.text(), peter.text()[:400])
     peter.fits('tenants, no bills')
-    peter.go('/properties').g.get_by_text('Jacaranda Court').first.click()
+    peter.go('/properties').g.locator('a[href^="/properties/"]', has_text='Jacaranda Court').first.click()
     g.wait_for_url('**/properties/*')
     ten = {r['label']: r['id'] for r in sql('select u.label, t.id from public.tenancies t join public.units u on u.id = t.unit_id')}
     B1 = one('select id from public.buildings')
@@ -109,7 +109,7 @@ with app() as B:
     joseph.say('Jacaranda Homes invites you')
     joseph.fill(j.locator('form').filter(has=j.get_by_role('button', name='Accept')), name='Joseph Kamau').press('Accept')
     j.wait_for_url(APP + '/')
-    joseph.say('Read the meters')
+    joseph.say('left to read')
     joseph.fits('caretaker home')
     T('the caretaker sees no money', 'KSh' not in joseph.text(), joseph.text()[:300])
 
@@ -230,7 +230,7 @@ with app() as B:
     mercy.say(', Mercy')  # the greeting goes by the clock
     due = 18500 + (481 - 475) * 150 + (1941 - 1899) * 28 + 300
     T('she sees what she owes', f'{due:,}' in mercy.text(), mercy.text()[:400])
-    for path in ('/', '/bills', '/bills?k=receipts', '/bills?k=reminders', '/pay', '/issues', '/my-home', '/settings', '/notices'):
+    for path in ('/', '/bills', '/bills?k=receipts', '/bills?k=reminders', '/pay', '/usage', '/usage?k=power', '/issues', '/my-home', '/settings', '/notices'):
         mercy.go(path).fits('tenant ' + path)
     others = ('Grace', 'Brian', 'Halima', 'Daniel')
     for path in ('/', '/bills', '/pay', '/issues', '/my-home', '/properties', '/reports', f'/home/{H["A1"]}', f'/bills/{bills["A1"]["id"]}', f'/receipts/{receipt}', '/history', '/todo', '/readings', '/tenants/new', '/payments/new', '/costs/new', '/add', f'/properties/{B1}/edit'):
@@ -425,8 +425,8 @@ with app() as B:
     laptop.go('/reports').press('Make your own')
     l.get_by_label('Show', exact=True).select_option(index=1)
     laptop.g.get_by_label('Name', exact=True).fill('My own chart')
-    laptop.press('Keep on my first page').say('on your first page now')
-    laptop.go('/').say('My own chart')
+    laptop.press('Keep this chart').say('in your reports now')
+    laptop.go('/reports').say('My own chart')
     laptop.sheet('Remove', 'Remove the chart')
     T('and removed again', until(lambda: one('select count(*)::int from public.charts') == 0))
 
@@ -450,11 +450,16 @@ with app() as B:
         T('closed to the caretaker: ' + path, not re.search(r'KSh|22,390|18,500', j.content()), j.url)
 
     # ───────────── another landlord tries everything ─────────────
-    rival = Person(B).sign_up('rival@test.ke')
+    rival = Person(B)
     r = rival.g
+    rival.go('/sign-up').fill(email='rival@test.ke', password='jacaranda-2028', agree=True).press('Create account').say('has no invitation yet')
+    T('sign-up is closed: no account, no email', one("select count(*)::int from auth.users where email = 'rival@test.ke'") == 0 and not mails('rival@test.ke'))
+    do("insert into auth.users (email, pass, email_confirmed_at) values ('rival@test.ke', 'jacaranda-2028', now())")
+    rival.sign_in('rival@test.ke')
     r.wait_for_url('**/start')
-    rival.fill(name='Rival Homes', contact='Rita Rival', phone='0733 000 000').press('Go on')
-    r.wait_for_url('**/properties/new')
+    rival.fill(name='Rival Homes', contact='Rita Rival', phone='0733 000 000').press('Go on').say('join by early access')
+    T('and nobody new opens an account', one('select count(*)::int from public.accounts') == 1)
+    do("with a as (insert into public.accounts (name, contact_name, phone, email) values ('Rival Homes', 'Rita Rival', '0733 000 000', 'rival@test.ke') returning id) insert into public.members (account_id, user_id, role, name, email) select a.id, u.id, 'owner', 'Rita Rival', u.email from a, auth.users u where u.email = 'rival@test.ke'")
     rival.go('/').say('Add your first property')
     for path in ('/', '/reports', '/todo', '/properties', '/add', '/readings', '/issues', '/notices', '/settings', '/history', '/payments/new', '/costs/new', '/tenants/new'):
         rival.go(path).fits('empty account ' + path)

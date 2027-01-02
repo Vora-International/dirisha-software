@@ -9,13 +9,13 @@
   gap: 10px;
 }
 .hh .seg {
-  padding: 3px;
-  border-radius: 12px;
+  padding: 4px;
+  border-radius: 22px;
 }
 .hh .seg button {
   padding: 7px 11px;
   font-size: 14px;
-  border-radius: 9px;
+  border-radius: 18px;
 }
 .hn {
   display: flex;

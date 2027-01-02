@@ -192,13 +192,14 @@ export async function answerProof(_: State, f: FormData) {
 export async function remind(ids: string[]): Promise<State> {
   return say(async () => {
     await manager();
-    const n = check(
-      await (await db()).rpc('remind', { p_tenancies: z.array(v.id).min(1).max(1000).parse(ids) }),
-    ) as unknown as number;
+    const who = z.array(v.id).min(1).max(1000).parse(ids),
+      n = check(await (await db()).rpc('remind', { p_tenancies: who })) as unknown as number,
+      rest = new Set(who).size - n;
     deliverSoon();
     return {
       ok: n
-        ? `${n} ${n === 1 ? 'reminder is' : 'reminders are'} on the way.`
+        ? `${n} ${n === 1 ? 'reminder is' : 'reminders are'} on the way.` +
+          (rest > 0 ? ` ${rest} ${rest === 1 ? 'was' : 'were'} reminded today already, or cannot be reached.` : '')
         : 'They were reminded today already, or have no email and no login.',
     };
   });
@@ -242,10 +243,10 @@ export async function saveChart(name: string, spec: object): Promise<State> {
       .from('charts')
       .select('id', { count: 'exact', head: true })
       .eq('account_id', m.account.id);
-    if ((count ?? 0) >= 12) throw new Said('Twelve charts fit on the first page. Remove one first.');
+    if ((count ?? 0) >= 12) throw new Said('Twelve charts fit in your reports. Remove one first.');
     check(await s.from('charts').insert({ account_id: m.account.id, name: v.text('a name').parse(name), spec }));
     revalidatePath('/', 'layout');
-    return { ok: 'It is on your first page now.' };
+    return { ok: 'It is in your reports now.' };
   });
 }
 export async function removeChart(_: State, f: FormData) {

@@ -1,19 +1,24 @@
 import type { Metadata } from 'next';
 import { saveMyDetails } from '@/actions/money';
 import { askMove, stopMove } from '@/actions/tenants';
-import { day, kes, num, shortDay, today } from '@/lib/format';
+import { day, initials, kes, num, shortDay, today } from '@/lib/format';
 import { tenant } from '@/lib/session';
 import { SIZE } from '@/lib/types';
-import { Bar } from '@/ui/bar';
 import { Check, Field, Form, Row, Sheet } from '@/ui/kit';
-export const metadata: Metadata = { title: 'My home' };
+export const metadata: Metadata = { title: 'Profile' };
 export default async function Page() {
   const { my } = await tenant(),
     m = my.move,
     b = my.building;
   return (
     <>
-      <Bar title="My home" sub={`${my.label}, ${b.name}`} />
+      <div className="self">
+        <i className="face">{initials(my.name)}</i>
+        <h1>{my.name}</h1>
+        <p>
+          Home {my.label}, {b.name}
+        </p>
+      </div>
       <div className="cols">
         <div>
           <section className="card">
@@ -43,6 +48,9 @@ export default async function Page() {
           </section>
         </div>
         <div>
+          <section className="card">
+            <Row href="/settings" icon="sliders" title="Settings" sub="Colours, password and alerts" />
+          </section>
           <section className="card">
             <h2>Moving out</h2>
             {m ? (
